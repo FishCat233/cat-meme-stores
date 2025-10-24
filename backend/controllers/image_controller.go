@@ -28,9 +28,23 @@ func NewImageController(db *gorm.DB) *ImageController {
 	return &ImageController{DB: db}
 }
 
-// GetImages 获取所有图片
+// GetImages 获取所有图片（支持搜索）
 func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
-	images, err := models.GetAllImages(ctrl.DB)
+	// 获取查询参数
+	keyword := r.URL.Query().Get("keyword")
+	tagName := r.URL.Query().Get("tag")
+
+	var images []models.Image
+	var err error
+
+	// 如果有搜索条件，使用搜索函数
+	if keyword != "" || tagName != "" {
+		images, err = models.SearchImages(ctrl.DB, keyword, tagName)
+	} else {
+		// 否则获取所有图片，预加载标签
+		err = ctrl.DB.Preload("Tags").Order("created_at DESC").Find(&images).Error
+	}
+
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": "获取图片列表失败"})
@@ -46,7 +60,8 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 
 // GetImageByID 根据ID获取单个图片
 func (ctrl *ImageController) GetImageByID(w http.ResponseWriter, r *http.Request, id uint) {
-	image, err := models.GetImageByID(ctrl.DB, id)
+	var image models.Image
+	err := ctrl.DB.Preload("Tags").First(&image, id).Error
 	if err == gorm.ErrRecordNotFound {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "图片不存在"})
@@ -110,9 +125,10 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// 获取其他表单字段
+	// 获取表单字段
 	title := r.FormValue("title")
 	description := r.FormValue("description")
+	tagsStr := r.FormValue("tags") // 标签，格式为逗号分隔的字符串
 
 	// 创建图片记录
 	image := &models.Image{
@@ -122,8 +138,29 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 		Description: description,
 	}
 
-	// 保存到数据库
-	if err := models.CreateImage(ctrl.DB, image); err != nil {
+	// 开始事务
+	err = ctrl.DB.Transaction(func(tx *gorm.DB) error {
+		// 保存图片
+		if err := models.CreateImage(tx, image); err != nil {
+			return err
+		}
+
+		// 处理标签
+		if tagsStr != "" {
+			// 分割标签字符串
+			tagNames := strings.Split(strings.ReplaceAll(tagsStr, " ", ""), ",")
+			if len(tagNames) > 0 {
+				if err := models.AddTagsToImage(tx, image.ID, tagNames); err != nil {
+					return err
+				}
+			}
+		}
+
+		// 重新加载图片，包含标签信息
+		return tx.Preload("Tags").First(image, image.ID).Error
+	})
+
+	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": "保存到数据库失败"})
 		return
@@ -140,7 +177,8 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 // DeleteImage 删除图片
 func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request, id uint) {
 	// 先查询图片信息以获取文件路径
-	image, err := models.GetImageByID(ctrl.DB, id)
+	var image models.Image
+	err := ctrl.DB.First(&image, id).Error
 	if err == gorm.ErrRecordNotFound {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "图片不存在"})
@@ -151,7 +189,7 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	// 删除数据库记录
+	// 删除数据库记录（会自动处理标签关联）
 	if err := models.DeleteImage(ctrl.DB, id); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": "删除数据库记录失败"})
@@ -186,10 +224,66 @@ func (ctrl *ImageController) HandleImages(w http.ResponseWriter, r *http.Request
 		ctrl.GetImages(w, r)
 	case "POST":
 		ctrl.UploadImage(w, r)
+	case "PUT":
+		ctrl.UpdateImage(w, r)
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Method not allowed"})
 	}
+}
+
+// UpdateImage 更新图片信息和标签
+func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request) {
+	// 解析请求体
+	var req struct {
+		ID          uint     `json:"id"`
+		Title       string   `json:"title"`
+		Description string   `json:"description"`
+		Tags        []string `json:"tags"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "无效的请求格式"})
+		return
+	}
+
+	// 验证ID
+	if req.ID == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "图片ID不能为空"})
+		return
+	}
+
+	// 获取图片
+	var image models.Image
+	if err := ctrl.DB.First(&image, req.ID).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(map[string]string{"error": "图片不存在"})
+		} else {
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": "查询图片失败"})
+		}
+		return
+	}
+
+	// 更新图片信息
+	image.Title = req.Title
+	image.Description = req.Description
+
+	// 更新图片和标签
+	if err := models.UpdateImageWithTags(ctrl.DB, &image, req.Tags); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": "更新图片失败"})
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status": "success",
+		"data":   image,
+	})
 }
 
 // HandleImageByID 处理单个图片请求
@@ -214,4 +308,26 @@ func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Requ
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Method not allowed"})
 	}
+}
+
+// GetTags 获取所有标签
+func (ctrl *ImageController) GetTags(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		json.NewEncoder(w).Encode(map[string]string{"error": "Method not allowed"})
+		return
+	}
+
+	tags, err := models.GetTags(ctrl.DB)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": "获取标签失败"})
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status": "success",
+		"data":   tags,
+	})
 }

@@ -65,6 +65,8 @@ func setupRoutes(imageController *controllers.ImageController) http.Handler {
 	// 图片相关路由
 	mux.HandleFunc("/api/images", imageController.HandleImages)
 	mux.HandleFunc("/api/images/", imageController.HandleImageByID) // 处理单个图片
+	// 标签相关路由
+	mux.HandleFunc("/api/tags", imageController.GetTags)
 
 	// 静态文件服务，用于访问上传的图片
 	mux.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
