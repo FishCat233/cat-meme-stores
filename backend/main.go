@@ -87,7 +87,7 @@ func setupRoutes(imageController *controllers.ImageController, userController *c
 	mux.HandleFunc("/api/auth/invitations", middleware.JWTAuthMiddleware(middleware.AdminRequiredMiddleware(userController.HandleUserRoutes)))
 
 	// 静态文件服务，用于访问上传的图片
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	mux.Handle("/static/", middleware.JWTAuthMiddleware(http.StripPrefix("/static/", http.FileServer(http.Dir("static"))).ServeHTTP))
 
 	// 添加CORS中间件
 	return middleware.CORSMiddleware(mux)

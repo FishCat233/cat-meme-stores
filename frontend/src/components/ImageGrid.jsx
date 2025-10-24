@@ -143,7 +143,7 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
               <CardMedia
                 component="img"
                 height="200"
-                image={`http://localhost:8080/api/images/${image.id}/content`}
+                image={`http://localhost:8080${image.filepath}`}
                 alt={image.title || image.filename}
                 sx={{ objectFit: 'cover' }}
               />
@@ -224,7 +224,7 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3 }}>
               <Box sx={{ flexShrink: 0, width: { xs: '100%', md: 300 } }}>
                 <img
-                  src={`http://localhost:8080/api/images/${selectedImage.id}/content`}
+                  src={`http://localhost:8080${selectedImage.filepath}`}
                   alt={selectedImage.title || selectedImage.filename}
                   style={{ width: '100%', height: 'auto', objectFit: 'cover', borderRadius: 4 }}
                 />
