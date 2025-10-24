@@ -18,8 +18,8 @@ type Image struct {
 	Tags        []Tag     `gorm:"many2many:image_tags;" json:"tags,omitempty"`
 }
 
-// AutoMigrate 自动迁移数据库结构
-func AutoMigrate(db *gorm.DB) error {
+// MigrateImages 迁移图片相关表结构
+func MigrateImages(db *gorm.DB) error {
 	return db.AutoMigrate(&Image{}, &Tag{})
 }
 
@@ -33,26 +33,74 @@ func GetAllImages(db *gorm.DB) ([]Image, error) {
 // GetImageByID 根据ID获取图片
 func GetImageByID(db *gorm.DB, id uint) (*Image, error) {
 	var image Image
-	err := db.First(&image, id).Error
+	err := db.Preload("Tags").First(&image, id).Error
 	if err != nil {
 		return nil, err
 	}
 	return &image, nil
 }
 
+// GetImageWithActivity 获取图片并记录查看活动
+func GetImageWithActivity(db *gorm.DB, id uint, userID uint, ipAddress string) (*Image, error) {
+	image, err := GetImageByID(db, id)
+	if err != nil {
+		return nil, err
+	}
+	
+	// 异步记录查看活动（不影响主流程）
+	go func() {
+		details := "查看图片: " + image.Title
+		CreateActivity(db, id, userID, ActivityView, details, ipAddress)
+	}()
+	
+	return image, nil
+}
+
 // CreateImage 创建新图片
-func CreateImage(db *gorm.DB, image *Image) error {
-	return db.Create(image).Error
+func CreateImage(db *gorm.DB, image *Image, userID uint, ipAddress string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// 创建图片
+		if err := tx.Create(image).Error; err != nil {
+			return err
+		}
+		
+		// 记录操作
+		details := "创建图片: " + image.Title
+		if err := CreateActivity(tx, image.ID, userID, ActivityCreate, details, ipAddress); err != nil {
+			return err
+		}
+		
+		return nil
+	})
 }
 
 // DeleteImage 删除图片
-func DeleteImage(db *gorm.DB, id uint) error {
-	// 先删除关联关系
-	if err := db.Model(&Image{}).Where("id = ?", id).Association("Tags").Clear(); err != nil {
-		return err
-	}
-	// 删除图片
-	return db.Delete(&Image{}, id).Error
+func DeleteImage(db *gorm.DB, id uint, userID uint, ipAddress string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// 获取图片信息用于记录
+		image, err := GetImageByID(tx, id)
+		if err != nil {
+			return err
+		}
+		
+		// 先删除关联关系
+		if err := tx.Model(&Image{}).Where("id = ?", id).Association("Tags").Clear(); err != nil {
+			return err
+		}
+		
+		// 删除图片
+		if err := tx.Delete(&Image{}, id).Error; err != nil {
+			return err
+		}
+		
+		// 记录操作
+		details := "删除图片: " + image.Title
+		if err := CreateActivity(tx, id, userID, ActivityDelete, details, ipAddress); err != nil {
+			return err
+		}
+		
+		return nil
+	})
 }
 
 // SearchImages 根据关键词和标签搜索图片
@@ -98,7 +146,7 @@ func AddTagsToImage(db *gorm.DB, imageID uint, tagNames []string) error {
 }
 
 // UpdateImageWithTags 更新图片及其标签
-func UpdateImageWithTags(db *gorm.DB, image *Image, tagNames []string) error {
+func UpdateImageWithTags(db *gorm.DB, image *Image, tagNames []string, userID uint, ipAddress string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		// 更新图片信息
 		if err := tx.Save(image).Error; err != nil {
@@ -111,13 +159,32 @@ func UpdateImageWithTags(db *gorm.DB, image *Image, tagNames []string) error {
 		}
 
 		// 添加新标签
+		tagDetails := ""
 		if len(tagNames) > 0 {
 			if err := AddTagsToImage(tx, image.ID, tagNames); err != nil {
 				return err
 			}
+			// 构建标签详情
+			for i, tagName := range tagNames {
+				if i == 0 {
+					tagDetails = "，标签: " + tagName
+				} else {
+					tagDetails += ", " + tagName
+				}
+			}
 		}
 
 		// 重新加载标签信息
-		return tx.Preload("Tags").First(image, image.ID).Error
+		if err := tx.Preload("Tags").First(image, image.ID).Error; err != nil {
+			return err
+		}
+		
+		// 记录操作
+		details := "更新图片: " + image.Title + tagDetails
+		if err := CreateActivity(tx, image.ID, userID, ActivityUpdate, details, ipAddress); err != nil {
+			return err
+		}
+		
+		return nil
 	})
 }

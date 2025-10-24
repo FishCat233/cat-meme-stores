@@ -58,10 +58,23 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetImageByID 根据ID获取单个图片
+// GetImageByID 根据ID获取单个图片并记录查看活动
 func (ctrl *ImageController) GetImageByID(w http.ResponseWriter, r *http.Request, id uint) {
-	var image models.Image
-	err := ctrl.DB.Preload("Tags").First(&image, id).Error
+	// 从请求中获取用户ID（在JWT认证中间件中已设置）
+	userIDInterface := r.Context().Value("userID")
+	userID, ok := userIDInterface.(uint)
+	if !ok {
+		userID = 0 // 默认用户ID
+	}
+	
+	// 获取客户端IP地址
+	ipAddress := r.RemoteAddr
+	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
+		ipAddress = strings.Split(xForwardedFor, ",")[0]
+	}
+	
+	// 使用新方法获取图片并记录活动
+	image, err := models.GetImageWithActivity(ctrl.DB, id, userID, ipAddress)
 	if err == gorm.ErrRecordNotFound {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "图片不存在"})
@@ -138,10 +151,25 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 		Description: description,
 	}
 
+	// 从请求中获取用户ID（在JWT认证中间件中已设置）
+	userIDInterface := r.Context().Value("userID")
+	userID, ok := userIDInterface.(uint)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
+		return
+	}
+	
+	// 获取客户端IP地址
+	ipAddress := r.RemoteAddr
+	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
+		ipAddress = strings.Split(xForwardedFor, ",")[0]
+	}
+	
 	// 开始事务
 	err = ctrl.DB.Transaction(func(tx *gorm.DB) error {
-		// 保存图片
-		if err := models.CreateImage(tx, image); err != nil {
+		// 保存图片，同时记录活动
+		if err := models.CreateImage(tx, image, userID, ipAddress); err != nil {
 			return err
 		}
 
@@ -189,8 +217,23 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	// 删除数据库记录（会自动处理标签关联）
-	if err := models.DeleteImage(ctrl.DB, id); err != nil {
+	// 从请求中获取用户ID（在JWT认证中间件中已设置）
+	userIDInterface := r.Context().Value("userID")
+	userID, ok := userIDInterface.(uint)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
+		return
+	}
+	
+	// 获取客户端IP地址
+	ipAddress := r.RemoteAddr
+	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
+		ipAddress = strings.Split(xForwardedFor, ",")[0]
+	}
+	
+	// 删除数据库记录（会自动处理标签关联并记录活动）
+	if err := models.DeleteImage(ctrl.DB, id, userID, ipAddress); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": "删除数据库记录失败"})
 		return
@@ -272,8 +315,23 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 	image.Title = req.Title
 	image.Description = req.Description
 
-	// 更新图片和标签
-	if err := models.UpdateImageWithTags(ctrl.DB, &image, req.Tags); err != nil {
+	// 从请求中获取用户ID（在JWT认证中间件中已设置）
+	userIDInterface := r.Context().Value("userID")
+	userID, ok := userIDInterface.(uint)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
+		return
+	}
+	
+	// 获取客户端IP地址
+	ipAddress := r.RemoteAddr
+	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
+		ipAddress = strings.Split(xForwardedFor, ",")[0]
+	}
+	
+	// 更新图片和标签，同时记录活动
+	if err := models.UpdateImageWithTags(ctrl.DB, &image, req.Tags, userID, ipAddress); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(map[string]string{"error": "更新图片失败"})
 		return
@@ -286,8 +344,16 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// HandleImageByID 处理单个图片请求
+// HandleImageByID 处理单个图片请求和图片活动记录请求
 func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	
+	// 判断是否为活动记录请求
+	if strings.HasSuffix(r.URL.Path, "/activities") && r.Method == "GET" {
+		ctrl.GetImageActivities(w, r)
+		return
+	}
+	
 	// 从URL中提取ID
 	idStr := strings.TrimPrefix(r.URL.Path, "/api/images/")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -296,8 +362,6 @@ func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Requ
 		json.NewEncoder(w).Encode(map[string]string{"error": "Invalid image ID"})
 		return
 	}
-
-	w.Header().Set("Content-Type", "application/json")
 
 	switch r.Method {
 	case "GET":
@@ -329,5 +393,51 @@ func (ctrl *ImageController) GetTags(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status": "success",
 		"data":   tags,
+	})
+}
+
+// GetImageActivities 获取图片的操作记录
+func (ctrl *ImageController) GetImageActivities(w http.ResponseWriter, r *http.Request) {
+	// 从URL中提取图片ID
+	idStr := strings.TrimPrefix(r.URL.Path, "/api/images/")
+	idStr = strings.TrimSuffix(idStr, "/activities")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "Invalid image ID"})
+		return
+	}
+
+	// 获取分页参数
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+	
+	limit := 10 // 默认值
+	offset := 0 // 默认值
+	
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
+			limit = l
+		}
+	}
+	
+	if offsetStr != "" {
+		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	// 获取活动记录
+	activities, err := models.GetImageActivities(ctrl.DB, uint(id), limit, offset)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": "获取活动记录失败"})
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status": "success",
+		"data":   activities,
 	})
 }
