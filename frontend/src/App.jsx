@@ -1,21 +1,59 @@
 import React, { useState, useEffect } from 'react';
-import { AppBar, Toolbar, Typography, Button, Container, Box, Snackbar, Alert } from '@mui/material';
-import { Add } from '@mui/icons-material';
+import './App.css';
 import ImageGrid from './components/ImageGrid';
 import ImageUploadDialog from './components/ImageUploadDialog';
-import { fetchImages } from './services/api';
-import './App.css';
+import AuthDialog from './components/AuthDialog';
+import AdminDashboard from './components/AdminDashboard';
+import { fetchImages, deleteImage, logoutUser, isAuthenticated } from './services/api';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert } from '@mui/material';
 
 function App() {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [error, setError] = useState('');
+  const [user, setUser] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [snackbarSeverity, setSnackbarSeverity] = useState('success');
+  const [adminDialogOpen, setAdminDialogOpen] = useState(false);
+  
+  // 初始化时检查用户认证状态
+  useEffect(() => {
+    checkAuthentication();
+  }, []);
+  
+  // 认证状态检查后加载图片
+  useEffect(() => {
+    if (!authLoading) {
+      loadImages();
+    }
+  }, [authLoading]);
 
-  // 加载图片数据
+  const checkAuthentication = () => {
+    try {
+      // 检查是否有认证token
+      const authenticated = isAuthenticated();
+      if (authenticated) {
+        // 这里可以添加获取用户信息的逻辑
+        // 暂时只设置认证状态为true
+        setIsAuthenticated(true);
+      }
+    } catch (err) {
+      // 未认证状态是正常的，不需要显示错误
+      setUser(null);
+      setIsAuthenticated(false);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const loadImages = async () => {
+    if (authLoading) return;
+    
     setLoading(true);
     try {
       const data = await fetchImages();
@@ -55,23 +93,68 @@ function App() {
     setSnackbarSeverity(severity);
     setSnackbarOpen(true);
   };
+  
+  // 处理上传对话框关闭
+  const handleCloseUploadDialog = () => {
+    setUploadDialogOpen(false);
+  };
 
   // 处理上传成功
   const handleUploadSuccess = (newImage) => {
     setImages(prevImages => [newImage, ...prevImages]);
     showSnackbar('图片上传成功');
+    setUploadDialogOpen(false);
   };
-
-  // 处理图片删除后的更新
-  const handleImagesChange = (updatedImages) => {
-    setImages(updatedImages);
-    showSnackbar('图片删除成功');
+  
+  // 处理删除图片
+  const handleDeleteImage = async (imageId) => {
+    try {
+      if (!isAuthenticated) {
+        setAuthDialogOpen(true);
+        return;
+      }
+      
+      await deleteImage(imageId);
+      setImages(images.filter(img => img.id !== imageId));
+      showSnackbar('图片删除成功');
+    } catch (err) {
+      if (err.message === '未认证') {
+        setAuthDialogOpen(true);
+      } else {
+        showSnackbar('删除图片失败', 'error');
+        console.error('删除图片失败:', err);
+      }
+    }
   };
-
-  // 组件挂载时加载图片
-  useEffect(() => {
+  
+  // 处理认证成功
+  const handleAuthSuccess = (userData) => {
+    setUser(userData);
+    setIsAuthenticated(true);
+    setError('');
+    showSnackbar('登录成功');
+    // 认证成功后刷新图片列表
     loadImages();
-  }, []);
+  };
+  
+  // 处理登出
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+      setUser(null);
+      setIsAuthenticated(false);
+      showSnackbar('已成功登出');
+      // 登出后刷新图片列表
+      loadImages();
+    } catch (err) {
+      console.error('登出失败:', err);
+      showSnackbar('登出失败', 'error');
+    }
+  };
+
+  const handleAdminDashboard = () => {
+    setAdminDialogOpen(true);
+  };
 
   return (
     <div className="App">
@@ -80,14 +163,52 @@ function App() {
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
             私人图库
           </Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<Add />}
-            onClick={() => setUploadDialogOpen(true)}
-          >
-            添加图片
-          </Button>
+          {isAuthenticated ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              {user?.is_admin && (
+                <Button color="inherit" onClick={handleAdminDashboard}>
+                  管理控制台
+                </Button>
+              )}
+              <Tooltip title={user.display_name || user.username}>
+                <Avatar sx={{ bgcolor: '#1976d2' }}>
+                  {user.display_name ? user.display_name.charAt(0) : user.username.charAt(0)}
+                </Avatar>
+              </Tooltip>
+              <Button 
+                variant="contained" 
+                color="primary" 
+                onClick={() => setUploadDialogOpen(true)}
+                sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)' }}
+              >
+                添加图片
+              </Button>
+              <Button 
+                color="inherit" 
+                onClick={handleLogout}
+                sx={{ color: 'white' }}
+              >
+                退出
+              </Button>
+            </Box>
+          ) : (
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              <Button 
+                color="inherit" 
+                onClick={() => setUploadDialogOpen(true)}
+                sx={{ color: 'white' }}
+              >
+                添加图片
+              </Button>
+              <Button 
+                color="inherit" 
+                onClick={() => setAuthDialogOpen(true)}
+                sx={{ color: 'white' }}
+              >
+                登录/注册
+              </Button>
+            </Box>
+          )}
         </Toolbar>
       </AppBar>
       
@@ -101,38 +222,55 @@ function App() {
           </Typography>
         </Box>
         
+        {error && (
+          <Typography color="error" sx={{ mb: 2 }}>
+            {error}
+          </Typography>
+        )}
+        
         <ImageGrid 
           images={images} 
           loading={loading} 
-          onImagesChange={handleImagesChange}
+          onDelete={handleDeleteImage}
+          isAuthenticated={isAuthenticated}
+          user={user}
         />
       </Container>
 
       {/* 上传对话框 */}
       <ImageUploadDialog
         open={uploadDialogOpen}
-        onClose={() => setUploadDialogOpen(false)}
+        onClose={handleCloseUploadDialog}
         onUploadSuccess={handleUploadSuccess}
+        isAuthenticated={isAuthenticated}
+        onRequireAuth={() => setAuthDialogOpen(true)}
       />
-
-      {/* 通知 */}
+      <AuthDialog
+        open={authDialogOpen}
+        onClose={() => setAuthDialogOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
+      />
+      <AdminDashboard
+        open={adminDialogOpen}
+        onClose={() => setAdminDialogOpen(false)}
+        user={user}
+      />
       <Snackbar
         open={snackbarOpen}
         autoHideDuration={6000}
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert
-          onClose={() => setSnackbarOpen(false)}
+        <Alert 
+          onClose={() => setSnackbarOpen(false)} 
           severity={snackbarSeverity}
-          variant="filled"
           sx={{ width: '100%' }}
         >
           {snackbarMessage}
         </Alert>
       </Snackbar>
     </div>
-  );
-}
+    );
+  }
 
 export default App;

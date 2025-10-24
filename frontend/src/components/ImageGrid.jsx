@@ -14,21 +14,31 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Button
+  Button,
+  Divider
 } from '@mui/material';
-import { Delete, Info } from '@mui/icons-material';
+import { Delete, Info, History } from '@mui/icons-material';
+import ImageActivities from './ImageActivities';
 import { deleteImage } from '../services/api';
 
-const ImageGrid = ({ images, loading, onImagesChange }) => {
+const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
   const [imageToDelete, setImageToDelete] = React.useState(null);
   const [infoOpen, setInfoOpen] = React.useState(false);
   const [selectedImage, setSelectedImage] = React.useState(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [activitiesDialogOpen, setActivitiesDialogOpen] = React.useState(false);
+  const [activitiesImageId, setActivitiesImageId] = React.useState(null);
 
   const handleDeleteClick = (image) => {
     setImageToDelete(image);
     setDeleteConfirmOpen(true);
+  };
+
+  // 检查用户是否有权限删除图片
+  const canDeleteImage = (image) => {
+    if (!isAuthenticated) return false;
+    return image.owner_id === user?.id || image.user_id === user?.id;
   };
 
   const handleDeleteConfirm = async () => {
@@ -38,8 +48,8 @@ const ImageGrid = ({ images, loading, onImagesChange }) => {
     try {
       await deleteImage(imageToDelete.id);
       // 从列表中移除图片
-      if (onImagesChange) {
-        onImagesChange(images.filter(img => img.id !== imageToDelete.id));
+      if (onDelete) {
+        onDelete(imageToDelete.id);
       }
       setDeleteConfirmOpen(false);
     } catch (error) {
@@ -48,6 +58,22 @@ const ImageGrid = ({ images, loading, onImagesChange }) => {
     } finally {
       setDeleting(false);
     }
+  };
+
+  // 打开活动记录对话框
+  const handleOpenActivities = (imageId) => {
+    if (!isAuthenticated) {
+      alert('请先登录查看操作记录');
+      return;
+    }
+    setActivitiesImageId(imageId);
+    setActivitiesDialogOpen(true);
+  };
+
+  // 关闭活动记录对话框
+  const handleCloseActivities = () => {
+    setActivitiesDialogOpen(false);
+    setActivitiesImageId(null);
   };
 
   const handleInfoClick = (image) => {
@@ -94,12 +120,22 @@ const ImageGrid = ({ images, loading, onImagesChange }) => {
                     <Info fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="删除图片">
+                {canDeleteImage(image) && (
+                  <Tooltip title="删除图片">
+                    <IconButton
+                      sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'error.main' } }}
+                      onClick={() => handleDeleteClick(image)}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Tooltip title="操作记录">
                   <IconButton
-                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'error.main' } }}
-                    onClick={() => handleDeleteClick(image)}
+                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white' } }}
+                    onClick={() => handleOpenActivities(image.id)}
                   >
-                    <Delete fontSize="small" />
+                    <History fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Box>
@@ -119,6 +155,29 @@ const ImageGrid = ({ images, loading, onImagesChange }) => {
                   <Typography variant="body2" color="text.secondary" noWrap>
                     {image.description}
                   </Typography>
+                )}
+                {image.tags && image.tags.length > 0 && (
+                  <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {image.tags.map((tag, index) => (
+                      <Typography key={index} variant="body2" component="span" sx={{ 
+                        bgcolor: 'primary.main', 
+                        color: 'white', 
+                        px: 1, 
+                        py: 0.5, 
+                        borderRadius: 1 
+                      }}>
+                        {tag.name || tag}
+                      </Typography>
+                    ))}
+                  </Box>
+                )}
+                {image.owner_display_name && (
+                  <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Info fontSize="small" color="primary" />
+                    <Typography variant="caption" color="text.secondary">
+                      {image.owner_display_name}
+                    </Typography>
+                  </Box>
                 )}
               </CardContent>
               <CardActions sx={{ justifyContent: 'flex-end', p: 1 }}>
@@ -194,10 +253,27 @@ const ImageGrid = ({ images, loading, onImagesChange }) => {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setInfoOpen(false)}>
-            关闭
-          </Button>
-        </DialogActions>
+                  <Button 
+                    variant="outlined" 
+                    color="primary"
+                    startIcon={<History />}
+                    onClick={() => {
+                      handleOpenActivities(selectedImage.id);
+                    }}
+                  >
+                    查看操作记录
+                  </Button>
+                  <Button onClick={() => setInfoOpen(false)}>
+                    关闭
+                  </Button>
+                </DialogActions>
+                
+                {/* 活动记录对话框 */}
+                <ImageActivities 
+                  open={activitiesDialogOpen}
+                  onClose={handleCloseActivities}
+                  imageId={activitiesImageId}
+                />
       </Dialog>
     </>
   );
