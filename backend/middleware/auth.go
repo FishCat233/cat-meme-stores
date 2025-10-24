@@ -12,7 +12,11 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var jwtSecret = []byte("your-secret-key") // 生产环境中应该从环境变量读取
+// 从环境变量获取JWT密钥，如果不存在则使用默认值
+func getJWTSecret() []byte {
+	secret := config.GetEnv("JWT_SECRET", "your-secret-key")
+	return []byte(secret)
+}
 
 // JWTAuthMiddleware JWT认证中间件
 func JWTAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
@@ -79,7 +83,7 @@ func GenerateToken(userID uint, username string, isAdmin bool) (string, error) {
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString(jwtSecret)
+	tokenString, err := token.SignedString(getJWTSecret())
 	return tokenString, err
 }
 
@@ -92,7 +96,7 @@ func validateToken(tokenString string) (*models.Claims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return jwtSecret, nil
+		return getJWTSecret(), nil
 	})
 
 	if err != nil {

@@ -15,6 +15,9 @@ import (
 )
 
 func main() {
+	// 加载环境变量
+	config.LoadEnvironment()
+
 	// 初始化数据库
 	if err := config.InitDB("images.db"); err != nil {
 		log.Fatalf("初始化数据库失败: %v\n", err)
@@ -26,7 +29,6 @@ func main() {
 		log.Fatalf("数据库迁移失败: %v\n", err)
 	}
 	log.Println("数据库迁移成功")
-
 
 	// 初始化管理员用户（如果不存在）
 	initAdminUser(db)

@@ -66,13 +66,13 @@ func (ctrl *ImageController) GetImageByID(w http.ResponseWriter, r *http.Request
 	if !ok {
 		userID = 0 // 默认用户ID
 	}
-	
+
 	// 获取客户端IP地址
 	ipAddress := r.RemoteAddr
 	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
 		ipAddress = strings.Split(xForwardedFor, ",")[0]
 	}
-	
+
 	// 使用新方法获取图片并记录活动
 	image, err := models.GetImageWithActivity(ctrl.DB, id, userID, ipAddress)
 	if err == gorm.ErrRecordNotFound {
@@ -120,7 +120,7 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 	// 生成唯一文件名
 	ext := filepath.Ext(handler.Filename)
 	filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
-	filePathOnDisk := filepath.Join("uploads", filename)
+	filePathOnDisk := filepath.Join("static", "uploads", filename)
 
 	// 创建目标文件
 	dst, err := os.Create(filePathOnDisk)
@@ -146,26 +146,31 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 	// 创建图片记录
 	image := &models.Image{
 		Filename:    handler.Filename,
-		Filepath:    filepath.Join("/uploads", filename),
+		Filepath:    filepath.Join("/static", "uploads", filename),
 		Title:       title,
 		Description: description,
 	}
 
-	// 从请求中获取用户ID（在JWT认证中间件中已设置）
-	userIDInterface := r.Context().Value("userID")
-	userID, ok := userIDInterface.(uint)
-	if !ok {
+	// 从请求头中获取用户ID（在JWT认证中间件中已设置）
+	userIDStr := r.Header.Get("X-User-ID")
+	if userIDStr == "" {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
 		return
 	}
-	
+	var userID uint
+	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "用户ID格式错误"})
+		return
+	}
+
 	// 获取客户端IP地址
 	ipAddress := r.RemoteAddr
 	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
 		ipAddress = strings.Split(xForwardedFor, ",")[0]
 	}
-	
+
 	// 开始事务
 	err = ctrl.DB.Transaction(func(tx *gorm.DB) error {
 		// 保存图片，同时记录活动
@@ -225,13 +230,13 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
 		return
 	}
-	
+
 	// 获取客户端IP地址
 	ipAddress := r.RemoteAddr
 	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
 		ipAddress = strings.Split(xForwardedFor, ",")[0]
 	}
-	
+
 	// 删除数据库记录（会自动处理标签关联并记录活动）
 	if err := models.DeleteImage(ctrl.DB, id, userID, ipAddress); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -241,9 +246,9 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 
 	// 删除文件
 	if image.Filepath != "" {
-		// 移除路径前缀
-		filePathOnDisk := strings.TrimPrefix(image.Filepath, "/uploads/")
-		filePathOnDisk = "uploads" + string(os.PathSeparator) + filePathOnDisk
+		// 移除路径前缀并转换为文件系统路径
+		filePathOnDisk := strings.TrimPrefix(image.Filepath, "/static/")
+		filePathOnDisk = filepath.Join("static", filePathOnDisk)
 
 		if err := os.Remove(filePathOnDisk); err != nil {
 			log.Printf("删除文件失败: %v\n", err)
@@ -323,13 +328,13 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
 		return
 	}
-	
+
 	// 获取客户端IP地址
 	ipAddress := r.RemoteAddr
 	if xForwardedFor := r.Header.Get("X-Forwarded-For"); xForwardedFor != "" {
 		ipAddress = strings.Split(xForwardedFor, ",")[0]
 	}
-	
+
 	// 更新图片和标签，同时记录活动
 	if err := models.UpdateImageWithTags(ctrl.DB, &image, req.Tags, userID, ipAddress); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -346,14 +351,29 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 
 // HandleImageByID 处理单个图片请求和图片活动记录请求
 func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	
+	// 判断是否为图片内容请求
+	if strings.HasSuffix(r.URL.Path, "/content") && r.Method == "GET" {
+		// 从URL中提取ID
+		idStr := strings.TrimPrefix(strings.TrimSuffix(r.URL.Path, "/content"), "/api/images/")
+		id, err := strconv.ParseUint(idStr, 10, 32)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Invalid image ID"})
+			return
+		}
+		ctrl.ServeImageContent(w, r, uint(id))
+		return
+	}
+
 	// 判断是否为活动记录请求
 	if strings.HasSuffix(r.URL.Path, "/activities") && r.Method == "GET" {
 		ctrl.GetImageActivities(w, r)
 		return
 	}
-	
+
+	// 设置JSON响应类型
+	w.Header().Set("Content-Type", "application/json")
+
 	// 从URL中提取ID
 	idStr := strings.TrimPrefix(r.URL.Path, "/api/images/")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -372,6 +392,49 @@ func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Requ
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Method not allowed"})
 	}
+}
+
+// ServeImageContent 通过ID提供图片内容
+func (ctrl *ImageController) ServeImageContent(w http.ResponseWriter, r *http.Request, id uint) {
+	// 查询图片信息以获取文件路径
+	var image models.Image
+	err := ctrl.DB.First(&image, id).Error
+	if err == gorm.ErrRecordNotFound {
+		w.WriteHeader(http.StatusNotFound)
+		json.NewEncoder(w).Encode(map[string]string{"error": "图片不存在"})
+		return
+	} else if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": "查询图片失败"})
+		return
+	}
+
+	// 构建文件系统路径
+	filePathOnDisk := strings.TrimPrefix(image.Filepath, "/static/")
+	filePathOnDisk = filepath.Join("static", filePathOnDisk)
+
+	// 检查文件是否存在
+	if _, err := os.Stat(filePathOnDisk); os.IsNotExist(err) {
+		w.WriteHeader(http.StatusNotFound)
+		json.NewEncoder(w).Encode(map[string]string{"error": "图片文件不存在"})
+		return
+	}
+
+	// 根据文件扩展名设置正确的Content-Type
+	ext := filepath.Ext(filePathOnDisk)
+	switch strings.ToLower(ext) {
+	case ".jpg", ".jpeg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	case ".gif":
+		w.Header().Set("Content-Type", "image/gif")
+	default:
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+
+	// 提供文件内容
+	http.ServeFile(w, r, filePathOnDisk)
 }
 
 // GetTags 获取所有标签
@@ -411,16 +474,16 @@ func (ctrl *ImageController) GetImageActivities(w http.ResponseWriter, r *http.R
 	// 获取分页参数
 	limitStr := r.URL.Query().Get("limit")
 	offsetStr := r.URL.Query().Get("offset")
-	
+
 	limit := 10 // 默认值
 	offset := 0 // 默认值
-	
+
 	if limitStr != "" {
 		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
 			limit = l
 		}
 	}
-	
+
 	if offsetStr != "" {
 		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
 			offset = o

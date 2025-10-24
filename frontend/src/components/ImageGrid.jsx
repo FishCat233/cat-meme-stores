@@ -143,7 +143,7 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
               <CardMedia
                 component="img"
                 height="200"
-                image={`http://localhost:8080${image.filepath || image.url}`}
+                image={`http://localhost:8080/api/images/${image.id}/content`}
                 alt={image.title || image.filename}
                 sx={{ objectFit: 'cover' }}
               />
@@ -159,12 +159,12 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
                 {image.tags && image.tags.length > 0 && (
                   <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                     {image.tags.map((tag, index) => (
-                      <Typography key={index} variant="body2" component="span" sx={{ 
-                        bgcolor: 'primary.main', 
-                        color: 'white', 
-                        px: 1, 
-                        py: 0.5, 
-                        borderRadius: 1 
+                      <Typography key={index} variant="body2" component="span" sx={{
+                        bgcolor: 'primary.main',
+                        color: 'white',
+                        px: 1,
+                        py: 0.5,
+                        borderRadius: 1
                       }}>
                         {tag.name || tag}
                       </Typography>
@@ -224,7 +224,7 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
             <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3 }}>
               <Box sx={{ flexShrink: 0, width: { xs: '100%', md: 300 } }}>
                 <img
-                  src={`http://localhost:8080${selectedImage.filepath || selectedImage.url}`}
+                  src={`http://localhost:8080/api/images/${selectedImage.id}/content`}
                   alt={selectedImage.title || selectedImage.filename}
                   style={{ width: '100%', height: 'auto', objectFit: 'cover', borderRadius: 4 }}
                 />
@@ -253,27 +253,27 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
           )}
         </DialogContent>
         <DialogActions>
-                  <Button 
-                    variant="outlined" 
-                    color="primary"
-                    startIcon={<History />}
-                    onClick={() => {
-                      handleOpenActivities(selectedImage.id);
-                    }}
-                  >
-                    查看操作记录
-                  </Button>
-                  <Button onClick={() => setInfoOpen(false)}>
-                    关闭
-                  </Button>
-                </DialogActions>
-                
-                {/* 活动记录对话框 */}
-                <ImageActivities 
-                  open={activitiesDialogOpen}
-                  onClose={handleCloseActivities}
-                  imageId={activitiesImageId}
-                />
+          <Button
+            variant="outlined"
+            color="primary"
+            startIcon={<History />}
+            onClick={() => {
+              handleOpenActivities(selectedImage.id);
+            }}
+          >
+            查看操作记录
+          </Button>
+          <Button onClick={() => setInfoOpen(false)}>
+            关闭
+          </Button>
+        </DialogActions>
+
+        {/* 活动记录对话框 */}
+        <ImageActivities
+          open={activitiesDialogOpen}
+          onClose={handleCloseActivities}
+          imageId={activitiesImageId}
+        />
       </Dialog>
     </>
   );

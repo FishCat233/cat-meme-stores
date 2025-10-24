@@ -34,11 +34,11 @@ const AdminDashboard = ({ open, onClose, user }) => {
   // 加载未使用的邀请码
   const loadUnusedInvitations = async () => {
     if (!open) return;
-    
+
     setLoading(true);
     try {
       const invitations = await getUnusedInvitations();
-      setUnusedInvitations(invitations.data || []);
+      setUnusedInvitations(invitations || []);
     } catch (err) {
       console.error('获取未使用邀请码失败:', err);
     } finally {
@@ -55,7 +55,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
 
     setLoading(true);
     setError('');
-    
+
     try {
       const response = await createInvitationCodes(invitationCount);
       setGeneratedCodes(response.data || []);
@@ -116,8 +116,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
   }
 
   return (
-    <Dialog 
-      open={open} 
+    <Dialog
+      open={open}
       onClose={onClose}
       maxWidth="md"
       fullWidth
@@ -144,8 +144,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
             </Typography>
           )}
           <Box mt={2}>
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               color="primary"
               onClick={generateInvitations}
               disabled={loading}
@@ -174,8 +174,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
                     <TableRow key={index}>
                       <TableCell>{code.code}</TableCell>
                       <TableCell>
-                        <Button 
-                          size="small" 
+                        <Button
+                          size="small"
                           onClick={() => copyToClipboard(code.code)}
                         >
                           复制
@@ -210,8 +210,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
                       <TableCell>{invitation.code}</TableCell>
                       <TableCell>{new Date(invitation.created_at).toLocaleString()}</TableCell>
                       <TableCell>
-                        <Button 
-                          size="small" 
+                        <Button
+                          size="small"
                           onClick={() => copyToClipboard(invitation.code)}
                         >
                           复制
@@ -240,8 +240,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert 
-          onClose={() => setSnackbarOpen(false)} 
+        <Alert
+          onClose={() => setSnackbarOpen(false)}
           severity={snackbarSeverity}
           sx={{ width: '100%' }}
         >

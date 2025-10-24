@@ -117,6 +117,7 @@ export const deleteImage = async (id) => {
 // 获取单个图片详情
 export const fetchImageById = async (imageId) => {
   try {
+    console.log(imageId)
     const response = await fetch(`${API_BASE_URL}/images/${imageId}`, {
       headers: createAuthHeaders()
     });
@@ -142,7 +143,7 @@ export const registerUser = async (userData) => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/register`, {
       method: 'POST',
-      headers: createAuthHeaders(),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData)
     });
     if (!response.ok) {
@@ -162,7 +163,7 @@ export const loginUser = async (credentials) => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
-      headers: createAuthHeaders(),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials)
     });
     if (!response.ok) {

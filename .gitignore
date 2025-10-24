@@ -1,4 +1,4 @@
-/backend/uploads/
+/backend/static/uploads/
 /backend/*.db
 *.log
 *.tmp

@@ -13,6 +13,32 @@ import (
 // DB 全局数据库连接
 var DB *gorm.DB
 
+// 环境变量配置
+var EnvVars = map[string]string{
+	"JWT_SECRET": "",
+}
+
+// LoadEnvironment 加载环境变量
+func LoadEnvironment() {
+	// 遍历环境变量配置，从系统环境变量中加载值
+	for key := range EnvVars {
+		value := os.Getenv(key)
+		if value != "" {
+			EnvVars[key] = value
+		}
+	}
+
+	log.Println("环境变量加载完成")
+}
+
+// GetEnv 获取环境变量值，如果不存在则返回默认值
+func GetEnv(key, defaultValue string) string {
+	if value, exists := EnvVars[key]; exists && value != "" {
+		return value
+	}
+	return defaultValue
+}
+
 // InitDB 初始化数据库连接
 func InitDB(dbPath string) error {
 	// 确保数据库文件所在目录存在

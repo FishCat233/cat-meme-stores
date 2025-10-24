@@ -70,6 +70,7 @@ function App() {
     setLoading(true);
     try {
       const data = await fetchImages();
+      console.log(data);
       setImages(data);
     } catch (error) {
       console.error('加载图片失败:', error);
