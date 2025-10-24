@@ -37,6 +37,7 @@ const ImageActivities = ({ open, onClose, imageId }) => {
 
     try {
       const data = await fetchImageActivities(imageId);
+      console.log(data)
       setActivities(data);
     } catch (err) {
       setError(err.message || '获取活动记录失败');
@@ -78,7 +79,7 @@ const ImageActivities = ({ open, onClose, imageId }) => {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>图片操作记录</DialogTitle>
-      
+
       <DialogContent>
         {error && (
           <Typography variant="body2" color="error" sx={{ mb: 2 }}>
@@ -114,14 +115,14 @@ const ImageActivities = ({ open, onClose, imageId }) => {
                     <TableRow key={activity.id}>
                       <TableCell>{formatDate(activity.created_at)}</TableCell>
                       <TableCell>
-                        <span style={{ 
+                        <span style={{
                           color: activity.action_type === 'delete' ? '#d32f2f' : '#1976d2',
                           fontWeight: 500
                         }}>
-                          {getActionTypeText(activity.action_type)}
+                          {getActionTypeText(activity.type)}
                         </span>
                       </TableCell>
-                      <TableCell>{activity.user_display_name || '未知用户'}</TableCell>
+                      <TableCell>{activity.user.display_name || '未知用户'}</TableCell>
                       <TableCell>{activity.ip_address || '未知IP'}</TableCell>
                       <TableCell>
                         <Typography variant="body2" color="text.secondary">
@@ -136,7 +137,7 @@ const ImageActivities = ({ open, onClose, imageId }) => {
           </TableContainer>
         )}
       </DialogContent>
-      
+
       <DialogActions>
         <Button onClick={onClose}>关闭</Button>
         {!loading && (
