@@ -2,27 +2,9 @@
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
-// 存储和获取认证token
-const getAuthToken = () => {
-  return localStorage.getItem('auth_token');
-};
-
-const setAuthToken = (token) => {
-  if (token) {
-    localStorage.setItem('auth_token', token);
-  } else {
-    localStorage.removeItem('auth_token');
-  }
-};
-
-// 创建带认证的请求头
-const createAuthHeaders = (multipart = false) => {
+// 创建请求头（不再包含认证信息，因为token将通过cookie自动发送）
+const createHeaders = (multipart = false) => {
   const headers = {};
-  const token = getAuthToken();
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   // 对于非multipart请求，设置content-type
   if (!multipart) {
@@ -30,6 +12,24 @@ const createAuthHeaders = (multipart = false) => {
   }
 
   return headers;
+};
+
+// 清除认证状态（用于处理401错误和登出）
+const clearAuth = () => {
+  // 由于token存储在cookie中，前端无法直接删除HttpOnly的cookie
+  // 这里可以进行其他清理工作，比如清除localStorage中的用户信息
+  try {
+    localStorage.removeItem('user_data');
+  } catch (e) {
+    console.error('清除认证状态失败:', e);
+  }
+};
+
+// 兼容函数，确保所有401处理一致
+const setAuthToken = (token) => {
+  if (!token) {
+    clearAuth();
+  }
 };
 
 // 获取所有图片（支持搜索）
@@ -45,12 +45,13 @@ export const fetchImages = async (keyword = '', tag = '') => {
     }
 
     const response = await fetch(`${API_BASE_URL}/images${queryParams}`, {
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -69,14 +70,15 @@ export const uploadImage = async (formData) => {
   try {
     const response = await fetch(`${API_BASE_URL}/images`, {
       method: 'POST',
-      headers: createAuthHeaders(true), // true表示multipart请求
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(true), // true表示multipart请求
       body: formData
     });
     if (!response.ok) {
       // 处理认证错误
       console.log(response)
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -95,12 +97,13 @@ export const deleteImage = async (id) => {
   try {
     const response = await fetch(`${API_BASE_URL}/images/${id}`, {
       method: 'DELETE',
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -119,12 +122,13 @@ export const fetchImageById = async (imageId) => {
   try {
     console.log(imageId)
     const response = await fetch(`${API_BASE_URL}/images/${imageId}`, {
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -143,10 +147,16 @@ export const registerUser = async (userData) => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
       body: JSON.stringify(userData)
     });
     if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.error || '注册失败');
     }
@@ -163,18 +173,21 @@ export const loginUser = async (credentials) => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
       body: JSON.stringify(credentials)
     });
     if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.error || '登录失败');
     }
     const data = await response.json();
-    // 保存token
-    if (data.token) {
-      setAuthToken(data.token);
-    }
+    // 不再存储token，因为token已在cookie中设置
     return data;
   } catch (error) {
     console.error('登录失败:', error);
@@ -183,25 +196,53 @@ export const loginUser = async (credentials) => {
 };
 
 // 退出登录
-export const logoutUser = () => {
-  setAuthToken(null);
+export const logoutUser = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
+    });
+
+    if (!response.ok) {
+      // 即使登出请求失败，也要清除本地认证状态
+      clearAuth();
+      throw new Error('登出失败');
+    }
+
+    clearAuth(); // 清除认证状态
+    return true;
+  } catch (error) {
+    console.error('登出失败:', error);
+    throw error;
+  }
 };
 
 // 检查用户是否已登录
-export const isAuthenticated = () => {
-  return !!getAuthToken();
+export const isAuthenticated = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/status`, {
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
+    });
+    return response.ok;
+  } catch (error) {
+    console.error('认证检查失败:', error);
+    return false;
+  }
 };
 
 // 获取图片活动记录
 export const fetchImageActivities = async (imageId, limit = 10, offset = 0) => {
   try {
     const response = await fetch(`${API_BASE_URL}/images/${imageId}/activities?limit=${limit}&offset=${offset}`, {
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -219,12 +260,13 @@ export const fetchImageActivities = async (imageId, limit = 10, offset = 0) => {
 export const fetchTags = async () => {
   try {
     const response = await fetch(`${API_BASE_URL}/tags`, {
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -243,13 +285,14 @@ export const createInvitationCodes = async (count) => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/invitations`, {
       method: 'POST',
-      headers: createAuthHeaders(),
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
       body: JSON.stringify({ count })
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -267,12 +310,13 @@ export const createInvitationCodes = async (count) => {
 export const getUnusedInvitations = async () => {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/invitations`, {
-      headers: createAuthHeaders()
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
     });
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
@@ -291,7 +335,8 @@ export const updateImage = async (imageId, imageData) => {
   try {
     const response = await fetch(`${API_BASE_URL}/images`, {
       method: 'PUT',
-      headers: createAuthHeaders(),
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
       body: JSON.stringify({
         id: imageId,
         title: imageData.title,
@@ -302,7 +347,7 @@ export const updateImage = async (imageId, imageData) => {
     if (!response.ok) {
       // 处理认证错误
       if (response.status === 401) {
-        setAuthToken(null);
+        clearAuth();
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));

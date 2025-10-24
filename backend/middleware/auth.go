@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/FishCat233/cat-memes-stores/config"
@@ -18,24 +17,17 @@ func getJWTSecret() []byte {
 	return []byte(secret)
 }
 
-// JWTAuthMiddleware JWT认证中间件
+// JWTAuthMiddleware JWT认证中间件（从cookie获取token）
 func JWTAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		authHeader := r.Header.Get("Authorization")
-		if authHeader == "" {
+		// 从cookie中获取token
+		tokenString, err := r.Cookie("auth_token")
+		if err != nil || tokenString.Value == "" {
 			http.Error(w, "未提供认证信息", http.StatusUnauthorized)
 			return
 		}
 
-		// 检查Bearer前缀
-		parts := strings.SplitN(authHeader, " ", 2)
-		if !(len(parts) == 2 && parts[0] == "Bearer") {
-			http.Error(w, "认证格式无效", http.StatusUnauthorized)
-			return
-		}
-
-		tokenString := parts[1]
-		claims, err := validateToken(tokenString)
+		claims, err := validateToken(tokenString.Value)
 		if err != nil {
 			http.Error(w, "无效的token: "+err.Error(), http.StatusUnauthorized)
 			return

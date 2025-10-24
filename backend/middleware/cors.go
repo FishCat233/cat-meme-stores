@@ -7,14 +7,20 @@ import (
 // CORSMiddleware 处理跨域请求
 func CORSMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 允许所有来源 - 仅用于开发环境
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		// 对于带凭证的请求，不能使用通配符*，必须指定具体域名
+		origin := r.Header.Get("Origin")
+		// 在开发环境中允许所有来源，生产环境中应该严格限制
+		if origin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		} else {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		}
 		// 允许的HTTP方法
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
 		// 允许的请求头
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept, Origin")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept, Origin, X-User-ID, X-Username, X-Is-Admin")
 		// 允许暴露的响应头
-		w.Header().Set("Access-Control-Expose-Headers", "Content-Length, Content-Type, Authorization")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Length, Content-Type, Authorization, X-User-ID, X-Username, X-Is-Admin")
 		// 允许凭证（如cookies）
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 		// 预检请求结果缓存时间（秒）

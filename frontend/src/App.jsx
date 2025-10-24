@@ -4,7 +4,7 @@ import ImageGrid from './components/ImageGrid';
 import ImageUploadDialog from './components/ImageUploadDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
-import { fetchImages, deleteImage, logoutUser, isAuthenticated as checkAuth } from './services/api';
+import { fetchImages, deleteImage, logoutUser } from './services/api';
 import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert } from '@mui/material';
 
 function App() {
@@ -23,7 +23,10 @@ function App() {
 
   // 初始化时检查用户认证状态
   useEffect(() => {
-    checkAuthentication();
+    const initAuth = async () => {
+      await checkAuthentication();
+    };
+    initAuth();
   }, []);
 
   // 认证状态检查后加载图片
@@ -33,30 +36,36 @@ function App() {
     }
   }, [authLoading]);
 
-  const checkAuthentication = () => {
+  const checkAuthentication = async () => {
     try {
-      // 检查是否有认证token
-      const authenticated = checkAuth();
-      if (authenticated) {
-        // 尝试从localStorage恢复用户信息
-        const userData = localStorage.getItem('user_data');
-        if (userData) {
-          try {
-            const userInfo = JSON.parse(userData);
-            setUser(userInfo);
-          } catch (e) {
-            console.error('解析用户数据失败:', e);
-            // 如果解析失败，设置为未认证状态
-            setUser(null);
-            setIsAuthenticated(false);
-            setAuthLoading(false);
-            return;
-          }
+      // 对于cookie鉴权，我们需要发送请求到服务器验证认证状态
+      // 这里调用isAuthenticated API，它会自动携带cookie进行验证
+      const response = await fetch('http://localhost:8080/api/auth/status', {
+        method: 'GET',
+        credentials: 'include', // 确保包含cookie
+        headers: {
+          'Content-Type': 'application/json'
         }
-        setIsAuthenticated(true);
+      });
+
+      if (response.ok) {
+        // 认证成功，获取用户信息
+        const data = await response.json();
+        if (data.authenticated && data.user) {
+          setUser(data.user);
+          setIsAuthenticated(true);
+        } else {
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+      } else {
+        // 认证失败
+        setUser(null);
+        setIsAuthenticated(false);
       }
     } catch (err) {
-      // 未认证状态是正常的，不需要显示错误
+      // 请求失败，视为未认证状态
+      console.error('检查认证状态失败:', err);
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -145,10 +154,7 @@ function App() {
   const handleAuthSuccess = (data) => {
     setUser(data.user);
     setIsAuthenticated(true);
-    // 将用户信息保存到localStorage，以便页面刷新后恢复
-    if (data.user) {
-      localStorage.setItem('user_data', JSON.stringify(data.user));
-    }
+    // 使用cookie鉴权后，用户信息不再存储在localStorage
     setError('');
     showSnackbar('登录成功');
     // 认证成功后刷新图片列表
@@ -159,8 +165,7 @@ function App() {
   const handleLogout = async () => {
     try {
       await logoutUser();
-      // 清除localStorage中的用户信息
-      localStorage.removeItem('user_data');
+      // Cookie 鉴权下无需手动清理 localStorage，后端会清除 cookie
       setUser(null);
       setIsAuthenticated(false);
       showSnackbar('已成功登出');
@@ -184,6 +189,7 @@ function App() {
             私人图库
           </Typography>
           {isAuthenticated ? (
+            console.log('当前已登录用户：', user, isAuthenticated),
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               {user?.is_admin && (
                 <Button color="inherit" onClick={handleAdminDashboard}>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/rand"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/FishCat233/cat-memes-stores/config"
@@ -95,8 +96,23 @@ func (uc *UserController) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := TokenResponse{
-		Token:     token,
+	// 设置token到cookie
+	cookie := &http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   86400, // 24小时
+		Secure:   false, // 开发环境设为false，生产环境应设为true
+		HttpOnly: true,  // 防止XSS攻击
+		SameSite: http.SameSiteLaxMode,
+	}
+	http.SetCookie(w, cookie)
+
+	// 返回用户信息，不包含token
+	response := struct {
+		User      models.User `json:"user"`
+		ExpiresIn int64       `json:"expires_in"`
+	}{
 		User:      *user,
 		ExpiresIn: 86400, // 24小时
 	}
@@ -164,8 +180,23 @@ func (uc *UserController) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := TokenResponse{
-		Token:     token,
+	// 设置token到cookie
+	cookie := &http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   86400, // 24小时
+		Secure:   false, // 开发环境设为false，生产环境应设为true
+		HttpOnly: true,  // 防止XSS攻击
+		SameSite: http.SameSiteLaxMode,
+	}
+	http.SetCookie(w, cookie)
+
+	// 返回用户信息，不包含token
+	response := struct {
+		User      models.User `json:"user"`
+		ExpiresIn int64       `json:"expires_in"`
+	}{
 		User:      *user,
 		ExpiresIn: 86400, // 24小时
 	}
@@ -240,6 +271,68 @@ func (uc *UserController) GetUnusedInvitations(w http.ResponseWriter, r *http.Re
 	json.NewEncoder(w).Encode(codes)
 }
 
+// Logout 用户登出
+func (uc *UserController) Logout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 清除认证cookie
+	cookie := &http.Cookie{
+		Name:     "auth_token",
+		Path:     "/",
+		MaxAge:   -1, // 设置为-1表示立即删除
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	}
+	http.SetCookie(w, cookie)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"message": "登出成功"})
+}
+
+// CheckAuthStatus 检查认证状态
+func (uc *UserController) CheckAuthStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 尝试从请求头获取用户ID
+	userIDStr := r.Header.Get("X-User-ID")
+	if userIDStr == "" {
+		http.Error(w, "未认证", http.StatusUnauthorized)
+		return
+	}
+
+	userID, err := strconv.ParseUint(userIDStr, 10, 64)
+
+	if err != nil {
+		http.Error(w, "无效的用户ID", http.StatusUnauthorized)
+		return
+	}
+	user, err := models.GetUserByID(uc.db, uint(userID))
+	if err != nil {
+		http.Error(w, "用户不存在", http.StatusUnauthorized)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"authenticated": true,
+		"user": map[string]interface{}{
+			"id":           user.ID,
+			"username":     user.Username,
+			"display_name": user.DisplayName,
+			"is_admin":     user.IsAdmin,
+		},
+	})
+}
+
 // HandleUserRoutes 处理用户相关路由
 func (uc *UserController) HandleUserRoutes(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
@@ -247,6 +340,10 @@ func (uc *UserController) HandleUserRoutes(w http.ResponseWriter, r *http.Reques
 		uc.Register(w, r)
 	case "/api/auth/login":
 		uc.Login(w, r)
+	case "/api/auth/logout":
+		uc.Logout(w, r)
+	case "/api/auth/status":
+		uc.CheckAuthStatus(w, r)
 	case "/api/auth/invitations":
 		switch r.Method {
 		case http.MethodGet:

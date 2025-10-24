@@ -78,6 +78,9 @@ func setupRoutes(imageController *controllers.ImageController, userController *c
 	mux.HandleFunc("/api/auth/register", userController.Register)
 	mux.HandleFunc("/api/auth/login", userController.Login)
 
+	// 需要认证的用户相关路由（通过HandleUserRoutes统一处理）
+	mux.HandleFunc("/api/auth/", middleware.JWTAuthMiddleware(userController.HandleUserRoutes))
+
 	// 图片相关路由（需要认证）
 	mux.HandleFunc("/api/images", middleware.JWTAuthMiddleware(imageController.HandleImages))
 	mux.HandleFunc("/api/images/", middleware.JWTAuthMiddleware(imageController.HandleImageByID)) // 处理单个图片和活动记录请求
