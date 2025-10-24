@@ -1,0 +1,10 @@
+/backend/uploads/
+/backend/*.db
+*.log
+*.tmp
+.env
+.env.local
+/dist/
+/build/
+/node_modules/
+
