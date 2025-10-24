@@ -8,9 +8,7 @@ import {
   TextField,
   Box,
   Typography,
-  CircularProgress,
-  FormControlLabel,
-  Checkbox
+  CircularProgress
 } from '@mui/material';
 import { uploadImage } from '../services/api';
 
@@ -21,7 +19,6 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
   const [tags, setTags] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [isPublic, setIsPublic] = useState(true);
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -64,7 +61,6 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
       formData.append('title', title || file.name.split('.').slice(0, -1).join('.'));
       formData.append('description', description);
       formData.append('tags', tags);
-      formData.append('is_public', isPublic.toString());
 
       const result = await uploadImage(formData);
       onUploadSuccess(result);
@@ -146,18 +142,6 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
             helperText="例如: 可爱, 搞笑, 黑猫"
             sx={{ mt: 2 }}
           />
-          <Box sx={{ mt: 2, display: 'flex', alignItems: 'center' }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={isPublic}
-                  onChange={(e) => setIsPublic(e.target.checked)}
-                  disabled={loading}
-                />
-              }
-              label="公开图片"
-            />
-          </Box>
         </Box>
       </DialogContent>
       <DialogActions>

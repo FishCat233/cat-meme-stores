@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -19,15 +19,32 @@ import {
   Snackbar,
   Alert
 } from '@mui/material';
+import { createInvitationCodes, getUnusedInvitations } from '../services/api';
 
 const AdminDashboard = ({ open, onClose, user }) => {
   const [loading, setLoading] = useState(false);
   const [invitationCount, setInvitationCount] = useState(1);
   const [generatedCodes, setGeneratedCodes] = useState([]);
+  const [unusedInvitations, setUnusedInvitations] = useState([]);
   const [error, setError] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [snackbarSeverity, setSnackbarSeverity] = useState('success');
+
+  // 加载未使用的邀请码
+  const loadUnusedInvitations = async () => {
+    if (!open) return;
+    
+    setLoading(true);
+    try {
+      const invitations = await getUnusedInvitations();
+      setUnusedInvitations(invitations.data || []);
+    } catch (err) {
+      console.error('获取未使用邀请码失败:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // 生成邀请码
   const generateInvitations = async () => {
@@ -40,31 +57,13 @@ const AdminDashboard = ({ open, onClose, user }) => {
     setError('');
     
     try {
-      const response = await fetch('http://localhost:8080/api/auth/invitations', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
-        },
-        body: JSON.stringify({ count: invitationCount })
-      });
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          localStorage.removeItem('auth_token');
-          throw new Error('登录已过期，请重新登录');
-        }
-        if (response.status === 403) {
-          throw new Error('权限不足，需要管理员权限');
-        }
-        throw new Error('生成邀请码失败');
-      }
-
-      const codes = await response.json();
-      setGeneratedCodes(codes);
-      setSnackbarMessage(`成功生成 ${codes.length} 个邀请码`);
+      const response = await createInvitationCodes(invitationCount);
+      setGeneratedCodes(response.data || []);
+      setSnackbarMessage(`成功生成 ${response.data?.length || 0} 个邀请码`);
       setSnackbarSeverity('success');
       setSnackbarOpen(true);
+      // 重新加载未使用的邀请码
+      loadUnusedInvitations();
     } catch (err) {
       setError(err.message);
       setSnackbarMessage(err.message);
@@ -74,6 +73,13 @@ const AdminDashboard = ({ open, onClose, user }) => {
       setLoading(false);
     }
   };
+
+  // 当对话框打开时加载未使用的邀请码
+  useEffect(() => {
+    if (open && user?.is_admin) {
+      loadUnusedInvitations();
+    }
+  }, [open, user]);
 
   // 复制邀请码
   const copyToClipboard = (text) => {
@@ -151,7 +157,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
         </Box>
 
         {generatedCodes.length > 0 && (
-          <Box>
+          <Box mb={4}>
             <Typography variant="h6" gutterBottom>
               生成的邀请码
             </Typography>
@@ -182,6 +188,48 @@ const AdminDashboard = ({ open, onClose, user }) => {
             </TableContainer>
           </Box>
         )}
+
+        {/* 未使用的邀请码列表 */}
+        <Box>
+          <Typography variant="h6" gutterBottom>
+            未使用的邀请码
+          </Typography>
+          <TableContainer component={Paper}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>邀请码</TableCell>
+                  <TableCell>创建时间</TableCell>
+                  <TableCell>操作</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {unusedInvitations.length > 0 ? (
+                  unusedInvitations.map((invitation, index) => (
+                    <TableRow key={invitation.id || index}>
+                      <TableCell>{invitation.code}</TableCell>
+                      <TableCell>{new Date(invitation.created_at).toLocaleString()}</TableCell>
+                      <TableCell>
+                        <Button 
+                          size="small" 
+                          onClick={() => copyToClipboard(invitation.code)}
+                        >
+                          复制
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      {loading ? '加载中...' : '暂无未使用的邀请码'}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>关闭</Button>

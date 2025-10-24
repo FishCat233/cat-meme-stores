@@ -19,23 +19,32 @@ const setAuthToken = (token) => {
 const createAuthHeaders = (multipart = false) => {
   const headers = {};
   const token = getAuthToken();
-  
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  
+
   // 对于非multipart请求，设置content-type
   if (!multipart) {
     headers['Content-Type'] = 'application/json';
   }
-  
+
   return headers;
 };
 
-// 获取所有图片
-export const fetchImages = async () => {
+// 获取所有图片（支持搜索）
+export const fetchImages = async (keyword = '', tag = '') => {
   try {
-    const response = await fetch(`${API_BASE_URL}/images`, {
+    // 构建查询参数
+    let queryParams = '';
+    if (keyword || tag) {
+      queryParams = '?';
+      if (keyword) queryParams += `keyword=${encodeURIComponent(keyword)}`;
+      if (keyword && tag) queryParams += '&';
+      if (tag) queryParams += `tag=${encodeURIComponent(tag)}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/images${queryParams}`, {
       headers: createAuthHeaders()
     });
     if (!response.ok) {
@@ -44,12 +53,13 @@ export const fetchImages = async () => {
         setAuthToken(null);
         throw new Error('登录已过期，请重新登录');
       }
-      throw new Error('Failed to fetch images');
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '获取图片失败');
     }
     const data = await response.json();
     return data.data || [];
   } catch (error) {
-    console.error('Error fetching images:', error);
+    console.error('获取图片失败:', error);
     throw error;
   }
 };
@@ -64,17 +74,18 @@ export const uploadImage = async (formData) => {
     });
     if (!response.ok) {
       // 处理认证错误
+      console.log(response)
       if (response.status === 401) {
         setAuthToken(null);
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || 'Failed to upload image');
+      throw new Error(errorData.error || '上传图片失败');
     }
     const data = await response.json();
     return data.data;
   } catch (error) {
-    console.error('Error uploading image:', error);
+    console.error('上传图片失败:', error);
     throw error;
   }
 };
@@ -93,12 +104,12 @@ export const deleteImage = async (id) => {
         throw new Error('登录已过期，请重新登录');
       }
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || 'Failed to delete image');
+      throw new Error(errorData.error || '删除图片失败');
     }
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error('Error deleting image:', error);
+    console.error('删除图片失败:', error);
     throw error;
   }
 };
@@ -226,6 +237,54 @@ export const fetchTags = async () => {
   }
 };
 
+// 新增功能：生成邀请码（管理员功能）
+export const createInvitationCodes = async (count) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/invitations`, {
+      method: 'POST',
+      headers: createAuthHeaders(),
+      body: JSON.stringify({ count })
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        setAuthToken(null);
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '生成邀请码失败');
+    }
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('生成邀请码失败:', error);
+    throw error;
+  }
+};
+
+// 新增功能：获取未使用的邀请码（管理员功能）
+export const getUnusedInvitations = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/invitations`, {
+      headers: createAuthHeaders()
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        setAuthToken(null);
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '获取邀请码失败');
+    }
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('获取邀请码失败:', error);
+    throw error;
+  }
+};
+
 // 更新图片
 export const updateImage = async (imageId, imageData) => {
   try {
@@ -234,7 +293,9 @@ export const updateImage = async (imageId, imageData) => {
       headers: createAuthHeaders(),
       body: JSON.stringify({
         id: imageId,
-        ...imageData
+        title: imageData.title,
+        description: imageData.description,
+        tags: imageData.tags || []
       })
     });
     if (!response.ok) {

@@ -18,13 +18,13 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
   const [tabValue, setTabValue] = useState(0); // 0: 登录, 1: 注册
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
+
   // 登录表单状态
   const [loginForm, setLoginForm] = useState({
     username: '',
     password: ''
   });
-  
+
   // 注册表单状态
   const [registerForm, setRegisterForm] = useState({
     username: '',
@@ -89,11 +89,11 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
         display_name: registerForm.display_name,
         password: registerForm.password
       };
-      
+
       if (registerForm.invitation_code.trim()) {
         userData.invitation_code = registerForm.invitation_code;
       }
-      
+
       const result = await registerUser(userData);
       // 注册成功后自动登录
       const loginResult = await loginUser({
@@ -133,14 +133,14 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
           </Tabs>
         </Box>
       </DialogTitle>
-      
+
       <DialogContent>
         {error && (
           <Typography variant="body2" color="error" sx={{ mb: 2 }}>
             {error}
           </Typography>
         )}
-        
+
         {tabValue === 0 ? (
           // 登录表单
           <Box sx={{ mt: 1 }}>
@@ -223,7 +223,7 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
           </Box>
         )}
       </DialogContent>
-      
+
       <DialogActions>
         <Button onClick={handleClose} disabled={loading}>
           取消

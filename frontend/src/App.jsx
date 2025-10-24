@@ -4,7 +4,7 @@ import ImageGrid from './components/ImageGrid';
 import ImageUploadDialog from './components/ImageUploadDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
-import { fetchImages, deleteImage, logoutUser, isAuthenticated } from './services/api';
+import { fetchImages, deleteImage, logoutUser, isAuthenticated as checkAuth } from './services/api';
 import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert } from '@mui/material';
 
 function App() {
@@ -20,12 +20,12 @@ function App() {
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [snackbarSeverity, setSnackbarSeverity] = useState('success');
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
-  
+
   // 初始化时检查用户认证状态
   useEffect(() => {
     checkAuthentication();
   }, []);
-  
+
   // 认证状态检查后加载图片
   useEffect(() => {
     if (!authLoading) {
@@ -36,10 +36,23 @@ function App() {
   const checkAuthentication = () => {
     try {
       // 检查是否有认证token
-      const authenticated = isAuthenticated();
+      const authenticated = checkAuth();
       if (authenticated) {
-        // 这里可以添加获取用户信息的逻辑
-        // 暂时只设置认证状态为true
+        // 尝试从localStorage恢复用户信息
+        const userData = localStorage.getItem('user_data');
+        if (userData) {
+          try {
+            const userInfo = JSON.parse(userData);
+            setUser(userInfo);
+          } catch (e) {
+            console.error('解析用户数据失败:', e);
+            // 如果解析失败，设置为未认证状态
+            setUser(null);
+            setIsAuthenticated(false);
+            setAuthLoading(false);
+            return;
+          }
+        }
         setIsAuthenticated(true);
       }
     } catch (err) {
@@ -53,7 +66,7 @@ function App() {
 
   const loadImages = async () => {
     if (authLoading) return;
-    
+
     setLoading(true);
     try {
       const data = await fetchImages();
@@ -93,7 +106,7 @@ function App() {
     setSnackbarSeverity(severity);
     setSnackbarOpen(true);
   };
-  
+
   // 处理上传对话框关闭
   const handleCloseUploadDialog = () => {
     setUploadDialogOpen(false);
@@ -105,7 +118,7 @@ function App() {
     showSnackbar('图片上传成功');
     setUploadDialogOpen(false);
   };
-  
+
   // 处理删除图片
   const handleDeleteImage = async (imageId) => {
     try {
@@ -113,7 +126,7 @@ function App() {
         setAuthDialogOpen(true);
         return;
       }
-      
+
       await deleteImage(imageId);
       setImages(images.filter(img => img.id !== imageId));
       showSnackbar('图片删除成功');
@@ -126,21 +139,27 @@ function App() {
       }
     }
   };
-  
+
   // 处理认证成功
-  const handleAuthSuccess = (userData) => {
-    setUser(userData);
+  const handleAuthSuccess = (data) => {
+    setUser(data.user);
     setIsAuthenticated(true);
+    // 将用户信息保存到localStorage，以便页面刷新后恢复
+    if (data.user) {
+      localStorage.setItem('user_data', JSON.stringify(data.user));
+    }
     setError('');
     showSnackbar('登录成功');
     // 认证成功后刷新图片列表
     loadImages();
   };
-  
+
   // 处理登出
   const handleLogout = async () => {
     try {
       await logoutUser();
+      // 清除localStorage中的用户信息
+      localStorage.removeItem('user_data');
       setUser(null);
       setIsAuthenticated(false);
       showSnackbar('已成功登出');
@@ -172,19 +191,19 @@ function App() {
               )}
               <Tooltip title={user.display_name || user.username}>
                 <Avatar sx={{ bgcolor: '#1976d2' }}>
-                  {user.display_name ? user.display_name.charAt(0) : user.username.charAt(0)}
+                  {user.display_name.charAt(0)}
                 </Avatar>
               </Tooltip>
-              <Button 
-                variant="contained" 
-                color="primary" 
+              <Button
+                variant="contained"
+                color="primary"
                 onClick={() => setUploadDialogOpen(true)}
                 sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)' }}
               >
                 添加图片
               </Button>
-              <Button 
-                color="inherit" 
+              <Button
+                color="inherit"
                 onClick={handleLogout}
                 sx={{ color: 'white' }}
               >
@@ -193,15 +212,15 @@ function App() {
             </Box>
           ) : (
             <Box sx={{ display: 'flex', gap: 2 }}>
-              <Button 
-                color="inherit" 
+              <Button
+                color="inherit"
                 onClick={() => setUploadDialogOpen(true)}
                 sx={{ color: 'white' }}
               >
                 添加图片
               </Button>
-              <Button 
-                color="inherit" 
+              <Button
+                color="inherit"
                 onClick={() => setAuthDialogOpen(true)}
                 sx={{ color: 'white' }}
               >
@@ -211,7 +230,7 @@ function App() {
           )}
         </Toolbar>
       </AppBar>
-      
+
       <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom>
@@ -221,16 +240,16 @@ function App() {
             上传、管理和浏览您的私人图片集合
           </Typography>
         </Box>
-        
+
         {error && (
           <Typography color="error" sx={{ mb: 2 }}>
             {error}
           </Typography>
         )}
-        
-        <ImageGrid 
-          images={images} 
-          loading={loading} 
+
+        <ImageGrid
+          images={images}
+          loading={loading}
           onDelete={handleDeleteImage}
           isAuthenticated={isAuthenticated}
           user={user}
@@ -261,8 +280,8 @@ function App() {
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert 
-          onClose={() => setSnackbarOpen(false)} 
+        <Alert
+          onClose={() => setSnackbarOpen(false)}
           severity={snackbarSeverity}
           sx={{ width: '100%' }}
         >
@@ -270,7 +289,7 @@ function App() {
         </Alert>
       </Snackbar>
     </div>
-    );
-  }
+  );
+}
 
 export default App;
