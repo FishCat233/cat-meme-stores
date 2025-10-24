@@ -76,7 +76,6 @@ export const uploadImage = async (formData) => {
     });
     if (!response.ok) {
       // 处理认证错误
-      console.log(response)
       if (response.status === 401) {
         clearAuth();
         throw new Error('登录已过期，请重新登录');
@@ -120,7 +119,6 @@ export const deleteImage = async (id) => {
 // 获取单个图片详情
 export const fetchImageById = async (imageId) => {
   try {
-    console.log(imageId)
     const response = await fetch(`${API_BASE_URL}/images/${imageId}`, {
       credentials: 'include', // 包含cookies
       headers: createHeaders()

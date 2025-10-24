@@ -79,7 +79,6 @@ function App() {
     setLoading(true);
     try {
       const data = await fetchImages();
-      console.log(data);
       setImages(data);
     } catch (error) {
       console.error('加载图片失败:', error);
@@ -189,7 +188,6 @@ function App() {
             私人图库
           </Typography>
           {isAuthenticated ? (
-            console.log('当前已登录用户：', user, isAuthenticated),
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               {user?.is_admin && (
                 <Button color="inherit" onClick={handleAdminDashboard}>

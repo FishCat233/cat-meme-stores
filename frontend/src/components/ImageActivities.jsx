@@ -37,7 +37,6 @@ const ImageActivities = ({ open, onClose, imageId }) => {
 
     try {
       const data = await fetchImageActivities(imageId);
-      console.log(data)
       setActivities(data);
     } catch (err) {
       setError(err.message || '获取活动记录失败');
