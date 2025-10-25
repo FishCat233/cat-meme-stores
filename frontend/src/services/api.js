@@ -32,17 +32,17 @@ const setAuthToken = (token) => {
   }
 };
 
-// 获取所有图片（支持搜索）
-export const fetchImages = async (keyword = '', tag = '') => {
+// 获取所有图片（支持搜索和分页）
+export const fetchImages = async (keyword = '', tag = '', page = 1, pageSize = 12) => {
   try {
     // 构建查询参数
-    let queryParams = '';
-    if (keyword || tag) {
-      queryParams = '?';
-      if (keyword) queryParams += `keyword=${encodeURIComponent(keyword)}`;
-      if (keyword && tag) queryParams += '&';
-      if (tag) queryParams += `tag=${encodeURIComponent(tag)}`;
-    }
+    const params = new URLSearchParams();
+    if (keyword) params.append('keyword', keyword);
+    if (tag) params.append('tag', tag);
+    params.append('page', page.toString());
+    params.append('pageSize', pageSize.toString());
+    
+    const queryParams = params.toString() ? `?${params.toString()}` : '';
 
     const response = await fetch(`${API_BASE_URL}/images${queryParams}`, {
       credentials: 'include', // 包含cookies
@@ -58,7 +58,11 @@ export const fetchImages = async (keyword = '', tag = '') => {
       throw new Error(errorData.error || '获取图片失败');
     }
     const data = await response.json();
-    return data.data || [];
+    // 返回完整响应，包括分页信息
+    return {
+      data: data.data || [],
+      pagination: data.pagination || {}
+    };
   } catch (error) {
     console.error('获取图片失败:', error);
     throw error;

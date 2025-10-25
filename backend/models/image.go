@@ -106,6 +106,31 @@ func DeleteImage(db *gorm.DB, id uint, userID uint, ipAddress string) error {
 // SearchImages 根据关键词和标签搜索图片
 func SearchImages(db *gorm.DB, keyword string, tagName string) ([]Image, error) {
 	var images []Image
+	query := buildSearchQuery(db, keyword, tagName)
+
+	// 预加载标签信息
+	err := query.Preload("Tags").Order("created_at DESC").Find(&images).Error
+	return images, err
+}
+
+// SearchImagesCount 统计搜索结果的总数
+func SearchImagesCount(db *gorm.DB, keyword string, tagName string, total *int64) error {
+	query := buildSearchQuery(db, keyword, tagName)
+	return query.Count(total).Error
+}
+
+// SearchImagesPaged 获取分页的搜索结果
+func SearchImagesPaged(db *gorm.DB, keyword string, tagName string, pageSize int, offset int) ([]Image, error) {
+	var images []Image
+	query := buildSearchQuery(db, keyword, tagName)
+
+	// 预加载标签信息并分页
+	err := query.Preload("Tags").Order("created_at DESC").Limit(pageSize).Offset(offset).Find(&images).Error
+	return images, err
+}
+
+// buildSearchQuery 构建搜索查询
+func buildSearchQuery(db *gorm.DB, keyword string, tagName string) *gorm.DB {
 	query := db.Model(&Image{})
 
 	// 添加关键词搜索（标题和描述）
@@ -118,9 +143,7 @@ func SearchImages(db *gorm.DB, keyword string, tagName string) ([]Image, error) 
 		query = query.Joins("JOIN image_tags ON image_tags.image_id = images.id").Joins("JOIN tags ON tags.id = image_tags.tag_id").Where("tags.name = ?", tagName).Group("images.id")
 	}
 
-	// 预加载标签信息
-	err := query.Preload("Tags").Order("created_at DESC").Find(&images).Error
-	return images, err
+	return query
 }
 
 // AddTagsToImage 为图片添加标签

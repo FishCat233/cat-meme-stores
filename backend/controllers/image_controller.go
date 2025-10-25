@@ -28,21 +28,50 @@ func NewImageController(db *gorm.DB) *ImageController {
 	return &ImageController{DB: db}
 }
 
-// GetImages 获取所有图片（支持搜索）
+// GetImages 获取图片列表（支持分页和搜索）
 func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 	// 获取查询参数
 	keyword := r.URL.Query().Get("keyword")
 	tagName := r.URL.Query().Get("tag")
-
+	
+	// 获取分页参数，默认为第1页，每页10条
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	pageSize, _ := strconv.Atoi(r.URL.Query().Get("pageSize"))
+	
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 50 {
+		pageSize = 10
+	}
+	
+	// 计算偏移量
+	offset := (page - 1) * pageSize
+	
 	var images []models.Image
 	var err error
-
-	// 如果有搜索条件，使用搜索函数
+	var total int64
+	
+	db := ctrl.DB.Model(&models.Image{}).Preload("Tags")
+	
+	// 如果有搜索条件
 	if keyword != "" || tagName != "" {
-		images, err = models.SearchImages(ctrl.DB, keyword, tagName)
+		// 先计算总数
+		err = models.SearchImagesCount(db, keyword, tagName, &total)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": "获取图片总数失败"})
+			return
+		}
+		
+		// 然后获取分页数据
+		images, err = models.SearchImagesPaged(db, keyword, tagName, pageSize, offset)
 	} else {
-		// 否则获取所有图片，预加载标签
-		err = ctrl.DB.Preload("Tags").Order("created_at DESC").Find(&images).Error
+		// 计算总数
+		db.Count(&total)
+		
+		// 获取分页数据
+		err = db.Order("created_at DESC").Limit(pageSize).Offset(offset).Find(&images).Error
 	}
 
 	if err != nil {
@@ -50,11 +79,21 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"error": "获取图片列表失败"})
 		return
 	}
+	
+	// 计算总页数
+	totalPages := (int(total) + pageSize - 1) / pageSize
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status": "success",
-		"data":   images,
+		"status":     "success",
+		"data":       images,
+		"pagination": map[string]interface{}{
+			"current_page": page,
+			"page_size":    pageSize,
+			"total_items":  total,
+			"total_pages":  totalPages,
+			"has_next":     page < totalPages,
+		},
 	})
 }
 

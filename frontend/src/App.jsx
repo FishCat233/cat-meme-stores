@@ -5,7 +5,7 @@ import ImageUploadDialog from './components/ImageUploadDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
 import { fetchImages, deleteImage, logoutUser } from './services/api';
-import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input } from '@mui/material';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input, CircularProgress } from '@mui/material';
 
 function App() {
   const [images, setImages] = useState([]);
@@ -22,6 +22,12 @@ function App() {
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
+  // 分页相关状态
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // 初始化时检查用户认证状态
   useEffect(() => {
@@ -75,41 +81,93 @@ function App() {
     }
   };
 
-  const loadImages = async (keyword = '', tag = '') => {
+  const loadImages = async (keyword = '', tag = '', page = 1, append = false) => {
     if (authLoading) return;
 
-    setLoading(true);
+    const isLoadingMore = append;
+    if (isLoadingMore) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
+
     try {
-      const data = await fetchImages(keyword, tag);
-      setImages(data);
+      const data = await fetchImages(keyword, tag, page, 12); // 每页12张图片
+
+      // 更新分页信息
+      if (data.pagination) {
+        setCurrentPage(data.pagination.current_page);
+        setHasNextPage(data.pagination.has_next);
+        setTotalPages(data.pagination.total_pages);
+        setTotalItems(data.pagination.total_items);
+      }
+
+      // 如果是加载更多，则追加到现有图片中
+      if (append) {
+        setImages(prev => [...prev, ...data.data]);
+      } else {
+        setImages(data.data);
+        // 重置页码
+        setCurrentPage(1);
+      }
     } catch (error) {
       console.error('加载图片失败:', error);
-      showSnackbar('加载图片失败', 'error');
-      // 使用模拟数据作为后备
-      setImages([
-        {
-          id: 1,
-          filename: 'cat-meme-1.jpg',
-          filepath: '/uploads/sample1.jpg',
-          title: '可爱猫咪',
-          description: '这是一只非常可爱的猫咪',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        },
-        {
-          id: 2,
-          filename: 'cat-meme-2.jpg',
-          filepath: '/uploads/sample2.jpg',
-          title: '搞笑猫咪',
-          description: '这只猫咪看起来很搞笑',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-      ]);
+      if (!isLoadingMore) {
+        showSnackbar('加载图片失败', 'error');
+        // 使用模拟数据作为后备
+        setImages([
+          {
+            id: 1,
+            filename: 'cat-meme-1.jpg',
+            filepath: '/uploads/sample1.jpg',
+            title: '可爱猫咪',
+            description: '这是一只非常可爱的猫咪',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          },
+          {
+            id: 2,
+            filename: 'cat-meme-2.jpg',
+            filepath: '/uploads/sample2.jpg',
+            title: '搞笑猫咪',
+            description: '这只猫咪看起来很搞笑',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }
+        ]);
+      }
     } finally {
-      setLoading(false);
+      if (isLoadingMore) {
+        setLoadingMore(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
+
+  // 加载更多图片
+  const loadMoreImages = async () => {
+    if (hasNextPage && !loadingMore) {
+      await loadImages(searchKeyword, '', currentPage + 1, true);
+    }
+  };
+
+  // 监听滚动事件，实现自动懒加载
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+      const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
+      const clientHeight = document.documentElement.clientHeight || window.innerHeight;
+
+      // 当滚动到页面底部附近时加载更多
+      if (scrollTop + clientHeight >= scrollHeight - 300 && hasNextPage && !loadingMore) {
+        loadMoreImages();
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [hasNextPage, loadingMore, currentPage, searchKeyword]);
 
   const handleSearch = async (event) => {
     // 按Enter键搜索
@@ -121,7 +179,8 @@ function App() {
   const performSearch = async () => {
     setSearchLoading(true);
     try {
-      await loadImages(searchKeyword, '');
+      // 搜索时重置页码，从第一页开始
+      await loadImages(searchKeyword, '', 1, false);
     } finally {
       setSearchLoading(false);
     }
@@ -203,6 +262,7 @@ function App() {
       <AppBar position="fixed" sx={{ width: '100%' }}>
         <Toolbar sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {/* 左侧：标题 */}
+          {/* [TODO] 点击返回主页 */}
           <Typography variant="h6" component="div">
             CatMemeRepo
           </Typography>
@@ -326,6 +386,30 @@ function App() {
           isAuthenticated={isAuthenticated}
           user={user}
         />
+
+        {/* 加载更多按钮和加载状态 */}
+        <Box sx={{ mt: 4, textAlign: 'center', pb: 4 }}>
+          {loadingMore && (
+            <CircularProgress sx={{ mb: 2 }} />
+          )}
+          {hasNextPage && !loadingMore && (
+            <Button
+              variant="contained"
+              onClick={loadMoreImages}
+              sx={{
+                bgcolor: '#1976d2',
+                '&:hover': { bgcolor: '#1565c0' }
+              }}
+            >
+              加载更多 ({currentPage}/{totalPages})
+            </Button>
+          )}
+          {!hasNextPage && images.length > 0 && (
+            <Typography variant="body2" color="text.secondary">
+              已显示全部 {totalItems} 张图片
+            </Typography>
+          )}
+        </Box>
       </Container>
 
       {/* 上传对话框 */}
