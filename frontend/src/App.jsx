@@ -5,7 +5,7 @@ import ImageUploadDialog from './components/ImageUploadDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
 import { fetchImages, deleteImage, logoutUser } from './services/api';
-import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert } from '@mui/material';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField } from '@mui/material';
 
 function App() {
   const [images, setImages] = useState([]);
@@ -182,11 +182,45 @@ function App() {
 
   return (
     <div className="App">
-      <AppBar position="static">
-        <Toolbar>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            私人图库
+      <AppBar position="fixed" sx={{ width: '100%' }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* 左侧：标题 */}
+          <Typography variant="h6" component="div">
+            CatMemeRepo
           </Typography>
+
+          {/* 中间：搜索框 */}
+          {/* [TODO] 搜索功能 */}
+          <Box sx={{ flexGrow: 1, maxWidth: 600, mx: 2 }}>
+            <TextField
+              fullWidth
+              placeholder="搜索图片..."
+              variant="outlined"
+              size="small"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.15)',
+                  '& fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.5)',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: 'white',
+                  },
+                  '& .MuiInputBase-input': {
+                    color: 'white',
+                  },
+                },
+                '& .MuiInputLabel-root': {
+                  color: 'rgba(255, 255, 255, 0.7)',
+                },
+              }}
+            />
+          </Box>
+
+          {/* 右侧：操作按钮 */}
           {isAuthenticated ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               {user?.is_admin && (
@@ -194,9 +228,9 @@ function App() {
                   管理控制台
                 </Button>
               )}
-              <Tooltip title={user.display_name || user.username}>
+              <Tooltip title={user?.display_name || user?.username}>
                 <Avatar sx={{ bgcolor: '#1976d2' }}>
-                  {user.display_name.charAt(0)}
+                  {(user?.display_name || user?.username || '?').charAt(0)}
                 </Avatar>
               </Tooltip>
               <Button
@@ -218,16 +252,10 @@ function App() {
           ) : (
             <Box sx={{ display: 'flex', gap: 2 }}>
               <Button
-                color="inherit"
-                onClick={() => setUploadDialogOpen(true)}
-                sx={{ color: 'white' }}
-              >
-                添加图片
-              </Button>
-              <Button
-                color="inherit"
+                variant="contained"
+                color="primary"
                 onClick={() => setAuthDialogOpen(true)}
-                sx={{ color: 'white' }}
+                sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)' }}
               >
                 登录/注册
               </Button>
@@ -239,10 +267,10 @@ function App() {
       <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom>
-            我的图片收藏
+            哈基米画廊
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            上传、管理和浏览您的私人图片集合
+            上传、管理和浏览您的哈基米迷因
           </Typography>
         </Box>
 
