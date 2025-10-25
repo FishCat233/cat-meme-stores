@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/FishCat233/cat-memes-stores/config"
@@ -333,6 +334,193 @@ func (uc *UserController) CheckAuthStatus(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// UserUpdateRequest 用户更新请求结构
+type UserUpdateRequest struct {
+	DisplayName *string `json:"display_name,omitempty"`
+	IsAdmin     *bool   `json:"is_admin,omitempty"`
+	IsLocked    *bool   `json:"is_locked,omitempty"`
+}
+
+// GetUsers 获取用户列表（管理员功能）
+func (uc *UserController) GetUsers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 获取分页参数
+	pageStr := r.URL.Query().Get("page")
+	pageSizeStr := r.URL.Query().Get("page_size")
+
+	page := 1
+	pageSize := 10
+
+	if pageStr != "" {
+		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+			page = p
+		}
+	}
+
+	if pageSizeStr != "" {
+		if ps, err := strconv.Atoi(pageSizeStr); err == nil && ps > 0 && ps <= 100 {
+			pageSize = ps
+		}
+	}
+
+	offset := (page - 1) * pageSize
+
+	// 查询用户列表
+	var users []models.User
+	var total int64
+
+	// 计算总数
+	uc.db.Model(&models.User{}).Count(&total)
+
+	// 查询分页数据
+	result := uc.db.Offset(offset).Limit(pageSize).Order("created_at DESC").Find(&users)
+	if result.Error != nil {
+		http.Error(w, "获取用户列表失败", http.StatusInternalServerError)
+		return
+	}
+
+	// 构建响应
+	response := struct {
+		Data       []models.User `json:"data"`
+		Total      int64         `json:"total"`
+		Page       int           `json:"page"`
+		PageSize   int           `json:"page_size"`
+		TotalPages int           `json:"total_pages"`
+	}{
+		Data:       users,
+		Total:      total,
+		Page:       page,
+		PageSize:   pageSize,
+		TotalPages: int((total + int64(pageSize) - 1) / int64(pageSize)),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+}
+
+// UpdateUser 更新用户信息（管理员功能）
+func (uc *UserController) UpdateUser(w http.ResponseWriter, r *http.Request, userID uint) {
+	if r.Method != http.MethodPut {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 获取用户
+	var user models.User
+	if err := uc.db.First(&user, userID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			http.Error(w, "用户不存在", http.StatusNotFound)
+		} else {
+			http.Error(w, "获取用户失败", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	// 不允许修改自己的管理员权限
+	requesterIDStr := r.Header.Get("X-User-ID")
+	requesterID, _ := strconv.ParseUint(requesterIDStr, 10, 64)
+	if uint(requesterID) == userID {
+		var req UserUpdateRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "无效的请求数据", http.StatusBadRequest)
+			return
+		}
+
+		// 不允许修改自己的管理员权限
+		if req.IsAdmin != nil {
+			http.Error(w, "不能修改自己的管理员权限", http.StatusForbidden)
+			return
+		}
+	}
+
+	// 解析请求
+	var req UserUpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "无效的请求数据", http.StatusBadRequest)
+		return
+	}
+
+	// 更新用户信息
+	tx := uc.db.Begin()
+
+	if req.DisplayName != nil {
+		user.DisplayName = *req.DisplayName
+	}
+
+	if req.IsAdmin != nil && uint(requesterID) != userID {
+		user.IsAdmin = *req.IsAdmin
+	}
+
+	if req.IsLocked != nil {
+		if *req.IsLocked {
+			// 锁定用户
+			lockoutTime := time.Now().Add(24 * time.Hour) // 锁定24小时
+			user.LockoutUntil = &lockoutTime
+		} else {
+			// 解锁用户
+			user.ResetFailedAttempts()
+		}
+	}
+
+	if err := tx.Save(&user).Error; err != nil {
+		tx.Rollback()
+		http.Error(w, "更新用户失败", http.StatusInternalServerError)
+		return
+	}
+
+	tx.Commit()
+
+	// 返回更新后的用户信息
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(user)
+}
+
+// DeleteUser 删除用户（管理员功能）
+func (uc *UserController) DeleteUser(w http.ResponseWriter, r *http.Request, userID uint) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 不允许删除自己
+	requesterIDStr := r.Header.Get("X-User-ID")
+	requesterID, _ := strconv.ParseUint(requesterIDStr, 10, 64)
+	if uint(requesterID) == userID {
+		http.Error(w, "不能删除自己的账户", http.StatusForbidden)
+		return
+	}
+
+	// 检查用户是否存在
+	var user models.User
+	if err := uc.db.First(&user, userID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			http.Error(w, "用户不存在", http.StatusNotFound)
+		} else {
+			http.Error(w, "获取用户失败", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	// 不允许删除管理员用户
+	if user.IsAdmin {
+		http.Error(w, "不能删除管理员用户", http.StatusForbidden)
+		return
+	}
+
+	// 删除用户（软删除）
+	if err := uc.db.Delete(&user).Error; err != nil {
+		http.Error(w, "删除用户失败", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "用户删除成功"})
+}
+
 // HandleUserRoutes 处理用户相关路由
 func (uc *UserController) HandleUserRoutes(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
@@ -353,7 +541,46 @@ func (uc *UserController) HandleUserRoutes(w http.ResponseWriter, r *http.Reques
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
+		// 管理员用户管理路由
+	case "/api/auth/users":
+		// 获取用户列表需要管理员权限
+		isAdmin := r.Header.Get("X-Is-Admin")
+		if isAdmin != "true" {
+			http.Error(w, "需要管理员权限", http.StatusForbidden)
+			return
+		}
+		uc.GetUsers(w, r)
 	default:
+		// 处理单个用户的更新和删除
+		if strings.HasPrefix(r.URL.Path, "/api/auth/users/") {
+			// 检查管理员权限
+			isAdmin := r.Header.Get("X-Is-Admin")
+			if isAdmin != "true" {
+				http.Error(w, "需要管理员权限", http.StatusForbidden)
+				return
+			}
+
+			// 提取用户ID
+			parts := strings.Split(r.URL.Path, "/")
+			if len(parts) >= 5 {
+				userIDStr := parts[4]
+				userID, err := strconv.ParseUint(userIDStr, 10, 32)
+				if err != nil {
+					http.Error(w, "无效的用户ID", http.StatusBadRequest)
+					return
+				}
+
+				switch r.Method {
+				case http.MethodPut:
+					uc.UpdateUser(w, r, uint(userID))
+				case http.MethodDelete:
+					uc.DeleteUser(w, r, uint(userID))
+				default:
+					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+				}
+				return
+			}
+		}
 		http.NotFound(w, r)
 	}
 }

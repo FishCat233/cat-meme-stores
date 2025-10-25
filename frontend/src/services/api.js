@@ -364,3 +364,89 @@ export const getUnusedInvitations = async () => {
     throw error;
   }
 };
+
+// 新增功能：获取用户列表（管理员功能）
+export const getUsers = async (page = 1, pageSize = 10) => {
+  try {
+    const params = new URLSearchParams();
+    params.append('page', page.toString());
+    params.append('pageSize', pageSize.toString());
+
+    const response = await fetch(`${API_BASE_URL}/auth/users?${params.toString()}`, {
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '获取用户列表失败');
+    }
+    const data = await response.json();
+    return {
+        users: data.data || [],
+        pagination: {
+          current: data.page || 1,
+          pageSize: data.page_size || 10,
+          total: data.total || 0,
+          totalPages: data.total_pages || 1
+        }
+      };
+  } catch (error) {
+    console.error('获取用户列表失败:', error);
+    throw error;
+  }
+};
+
+// 新增功能：更新用户信息（管理员功能）
+export const updateUser = async (userId, userData) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/users/${userId}`, {
+      method: 'PUT',
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
+      body: JSON.stringify(userData)
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '更新用户失败');
+    }
+    const data = await response.json();
+    return data.data;
+  } catch (error) {
+    console.error('更新用户失败:', error);
+    throw error;
+  }
+};
+
+// 新增功能：删除用户（管理员功能）
+export const deleteUser = async (userId) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/users/${userId}`, {
+      method: 'DELETE',
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '删除用户失败');
+    }
+    return await response.json();
+  } catch (error) {
+    console.error('删除用户失败:', error);
+    throw error;
+  }
+};

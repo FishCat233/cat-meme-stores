@@ -88,6 +88,9 @@ func setupRoutes(imageController *controllers.ImageController, userController *c
 
 	// 管理员功能路由（需要管理员权限）
 	mux.HandleFunc("/api/auth/invitations", middleware.JWTAuthMiddleware(middleware.AdminRequiredMiddleware(userController.HandleUserRoutes)))
+	// 用户管理路由（需要管理员权限）
+	mux.HandleFunc("/api/auth/users", middleware.JWTAuthMiddleware(middleware.AdminRequiredMiddleware(userController.HandleUserRoutes)))
+	mux.HandleFunc("/api/auth/users/", middleware.JWTAuthMiddleware(middleware.AdminRequiredMiddleware(userController.HandleUserRoutes)))
 
 	// 静态文件服务，用于访问上传的图片
 	mux.Handle("/static/", middleware.JWTAuthMiddleware(http.StripPrefix("/static/", http.FileServer(http.Dir("static"))).ServeHTTP))
