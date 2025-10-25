@@ -246,7 +246,7 @@ function App() {
                 onClick={handleLogout}
                 sx={{ color: 'white' }}
               >
-                退出
+                登出
               </Button>
             </Box>
           ) : (
