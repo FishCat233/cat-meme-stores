@@ -20,6 +20,8 @@ function App() {
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [snackbarSeverity, setSnackbarSeverity] = useState('success');
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [searchLoading, setSearchLoading] = useState(false);
 
   // 初始化时检查用户认证状态
   useEffect(() => {
@@ -73,12 +75,12 @@ function App() {
     }
   };
 
-  const loadImages = async () => {
+  const loadImages = async (keyword = '', tag = '') => {
     if (authLoading) return;
 
     setLoading(true);
     try {
-      const data = await fetchImages();
+      const data = await fetchImages(keyword, tag);
       setImages(data);
     } catch (error) {
       console.error('加载图片失败:', error);
@@ -106,6 +108,22 @@ function App() {
       ]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSearch = async (event) => {
+    // 按Enter键搜索
+    if (event.key === 'Enter') {
+      await performSearch();
+    }
+  };
+
+  const performSearch = async () => {
+    setSearchLoading(true);
+    try {
+      await loadImages(searchKeyword, '');
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -190,13 +208,31 @@ function App() {
           </Typography>
 
           {/* 中间：搜索框 */}
-          {/* [TODO] 搜索功能 */}
-          <Box sx={{ flexGrow: 1, maxWidth: 600, mx: 2 }}>
+          <Box sx={{ flexGrow: 1, maxWidth: 600, mx: 2, display: 'flex', alignItems: 'center' }}>
             <TextField
               fullWidth
               placeholder="搜索图片..."
               variant="outlined"
               size="small"
+              value={searchKeyword}
+              onChange={(e) => setSearchKeyword(e.target.value)}
+              onKeyPress={handleSearch}
+              InputProps={{
+                endAdornment: (
+                  <Button
+                    variant="text"
+                    onClick={performSearch}
+                    disabled={searchLoading}
+                    sx={{
+                      color: 'white',
+                      minWidth: '60px',
+                      padding: '8px',
+                    }}
+                  >
+                    {searchLoading ? '搜索中...' : '搜索'}
+                  </Button>
+                ),
+              }}
               sx={{
                 '& .MuiOutlinedInput-root': {
                   bgcolor: 'rgba(255, 255, 255, 0.15)',
