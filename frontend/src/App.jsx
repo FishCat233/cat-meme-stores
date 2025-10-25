@@ -5,7 +5,7 @@ import ImageUploadDialog from './components/ImageUploadDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
 import { fetchImages, deleteImage, logoutUser } from './services/api';
-import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField } from '@mui/material';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input } from '@mui/material';
 
 function App() {
   const [images, setImages] = useState([]);
@@ -216,22 +216,25 @@ function App() {
               size="small"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
-              onKeyPress={handleSearch}
-              InputProps={{
-                endAdornment: (
-                  <Button
-                    variant="text"
-                    onClick={performSearch}
-                    disabled={searchLoading}
-                    sx={{
-                      color: 'white',
-                      minWidth: '60px',
-                      padding: '8px',
-                    }}
-                  >
-                    {searchLoading ? '搜索中...' : '搜索'}
-                  </Button>
-                ),
+              onKeyUp={handleSearch}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <Button
+                      variant="text"
+                      color="secondary"
+                      onClick={performSearch}
+                      disabled={searchLoading}
+                      sx={{
+                        color: 'white',
+                        minWidth: '60px',
+                        padding: '8px',
+                      }}
+                    >
+                      {searchLoading ? '搜索中...' : '搜索'}
+                    </Button>
+                  ),
+                }
               }}
               sx={{
                 '& .MuiOutlinedInput-root': {
