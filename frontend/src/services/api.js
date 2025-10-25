@@ -69,6 +69,30 @@ export const fetchImages = async (keyword = '', tag = '', page = 1, pageSize = 1
   }
 };
 
+// 获取所有标签
+export const fetchTags = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/tags`, {
+      credentials: 'include', // 包含cookies
+      headers: createHeaders()
+    });
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '获取标签失败');
+    }
+    const data = await response.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('获取标签失败:', error);
+    throw error;
+  }
+};
+
 // 上传新图片
 export const uploadImage = async (formData) => {
   try {
@@ -291,30 +315,6 @@ export const fetchImageActivities = async (imageId, limit = 10, offset = 0) => {
   }
 };
 
-// 获取所有标签
-export const fetchTags = async () => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/tags`, {
-      credentials: 'include', // 包含cookies
-      headers: createHeaders()
-    });
-    if (!response.ok) {
-      // 处理认证错误
-      if (response.status === 401) {
-        clearAuth();
-        throw new Error('登录已过期，请重新登录');
-      }
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || '获取标签失败');
-    }
-    const data = await response.json();
-    return data.data || [];
-  } catch (error) {
-    console.error('获取标签失败:', error);
-    throw error;
-  }
-};
-
 // 新增功能：生成邀请码（管理员功能）
 export const createInvitationCodes = async (count) => {
   try {
@@ -387,14 +387,14 @@ export const getUsers = async (page = 1, pageSize = 10) => {
     }
     const data = await response.json();
     return {
-        users: data.data || [],
-        pagination: {
-          current: data.page || 1,
-          pageSize: data.page_size || 10,
-          total: data.total || 0,
-          totalPages: data.total_pages || 1
-        }
-      };
+      users: data.data || [],
+      pagination: {
+        current: data.page || 1,
+        pageSize: data.page_size || 10,
+        total: data.total || 0,
+        totalPages: data.total_pages || 1
+      }
+    };
   } catch (error) {
     console.error('获取用户列表失败:', error);
     throw error;

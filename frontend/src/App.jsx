@@ -5,8 +5,8 @@ import ImageUploadDialog from './components/ImageUploadDialog';
 import ImageUpdateDialog from './components/ImageUpdateDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
-import { fetchImages, deleteImage, updateImage, logoutUser } from './services/api';
-import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input, CircularProgress } from '@mui/material';
+import { fetchImages, deleteImage, updateImage, logoutUser, fetchTags } from './services/api';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input, CircularProgress, Chip, Autocomplete } from '@mui/material';
 
 function App() {
   const [images, setImages] = useState([]);
@@ -23,6 +23,9 @@ function App() {
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
+  const [tags, setTags] = useState([]);
+  const [selectedTag, setSelectedTag] = useState(null);
+  const [tagsLoading, setTagsLoading] = useState(false);
   // 分页相关状态
   const [currentPage, setCurrentPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -41,12 +44,28 @@ function App() {
     initAuth();
   }, []);
 
-  // 认证状态检查后加载图片
+  // 认证状态检查后加载图片和标签
   useEffect(() => {
     if (!authLoading) {
       loadImages();
+      loadTags();
     }
   }, [authLoading]);
+
+  // 加载所有标签
+  const loadTags = async () => {
+    setTagsLoading(true);
+    try {
+      const tagsData = await fetchTags();
+      setTags(tagsData);
+    } catch (error) {
+      console.error('加载标签失败:', error);
+      // 出错时不影响应用运行，使用空数组
+      setTags([]);
+    } finally {
+      setTagsLoading(false);
+    }
+  };
 
   const checkAuthentication = async () => {
     try {
@@ -167,11 +186,19 @@ function App() {
   const performSearch = async () => {
     setSearchLoading(true);
     try {
-      // 搜索时重置页码，从第一页开始
-      await loadImages(searchKeyword, '', 1, false);
+      // 搜索时重置页码，从第一页开始，传入选中的标签
+      await loadImages(searchKeyword, selectedTag?.name || '', 1, false);
     } finally {
       setSearchLoading(false);
     }
+  };
+
+  // 清除所有搜索条件
+  const clearFilters = () => {
+    setSearchKeyword('');
+    setSelectedTag(null);
+    // 重置搜索结果
+    loadImages('', '', 1, false);
   };
 
   // 显示通知
@@ -273,8 +300,9 @@ function App() {
             CatMemeRepo
           </Typography>
 
-          {/* 中间：搜索框 */}
-          <Box sx={{ flexGrow: 1, maxWidth: 600, mx: 2, display: 'flex', alignItems: 'center' }}>
+          {/* 中间：搜索框和标签选择 */}
+          <Box sx={{ flexGrow: 1, maxWidth: 800, mx: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {/* 关键词搜索框 */}
             <TextField
               fullWidth
               placeholder="搜索图片..."
@@ -321,6 +349,72 @@ function App() {
                 '& .MuiInputLabel-root': {
                   color: 'rgba(255, 255, 255, 0.7)',
                 },
+              }}
+            />
+            
+            {/* 标签选择器 */}
+            <Autocomplete
+              loading={tagsLoading}
+              value={selectedTag}
+              onChange={(event, newValue) => {
+                setSelectedTag(newValue);
+                // 自动搜索当选择标签时
+                if (newValue || selectedTag) {
+                  performSearch();
+                }
+              }}
+              options={tags}
+              getOptionLabel={(option) => option.name}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  size="small"
+                  placeholder="选择标签..."
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      bgcolor: 'rgba(255, 255, 255, 0.15)',
+                      '& fieldset': {
+                        borderColor: 'rgba(255, 255, 255, 0.3)',
+                      },
+                      '&:hover fieldset': {
+                        borderColor: 'rgba(255, 255, 255, 0.5)',
+                      },
+                      '&.Mui-focused fieldset': {
+                        borderColor: 'white',
+                      },
+                      '& .MuiInputBase-input': {
+                        color: 'white',
+                      },
+                    },
+                    '& .MuiInputLabel-root': {
+                      color: 'rgba(255, 255, 255, 0.7)',
+                    },
+                  }}
+                />
+              )}
+              renderTags={(value, getTagProps) =>
+                value.map((option, index) => (
+                  <Chip
+                    key={index}
+                    label={option.name}
+                    {...getTagProps({ index })}
+                    sx={{
+                      bgcolor: 'rgba(255, 255, 255, 0.2)',
+                      color: 'white',
+                      '&:hover': {
+                        bgcolor: 'rgba(255, 255, 255, 0.3)',
+                      },
+                    }}
+                  />
+                ))
+              }
+              clearOnEscape
+              selectOnFocus
+              filterOptions={(options, state) => {
+                const inputValue = state.inputValue.toLowerCase();
+                return options.filter(option =>
+                  option.name.toLowerCase().includes(inputValue)
+                );
               }}
             />
           </Box>
@@ -396,6 +490,44 @@ function App() {
 
         {/* 加载更多按钮和加载状态 */}
         <Box sx={{ mt: 4, textAlign: 'center', pb: 4 }}>
+          {/* 显示当前搜索条件 */}
+          {(searchKeyword || selectedTag) && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, justifyContent: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                当前筛选条件:
+              </Typography>
+              {searchKeyword && (
+                <Chip
+                  label={`关键词: ${searchKeyword}`}
+                  size="small"
+                  color="primary"
+                  onDelete={() => {
+                    setSearchKeyword('');
+                    performSearch();
+                  }}
+                />
+              )}
+              {selectedTag && (
+                <Chip
+                  label={`标签: ${selectedTag.name}`}
+                  size="small"
+                  color="secondary"
+                  onDelete={() => {
+                    setSelectedTag(null);
+                    performSearch();
+                  }}
+                />
+              )}
+              <Button
+                size="small"
+                onClick={clearFilters}
+                sx={{ textTransform: 'none' }}
+              >
+                清除所有筛选
+              </Button>
+            </Box>
+          )}
+          
           {loadingMore && (
             <CircularProgress sx={{ mb: 2 }} />
           )}
