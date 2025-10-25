@@ -138,12 +138,12 @@ const ImageActivities = ({ open, onClose, imageId }) => {
       </DialogContent>
 
       <DialogActions>
-        <Button onClick={onClose}>关闭</Button>
         {!loading && (
           <Button onClick={handleRefresh} variant="outlined" color="primary">
             刷新
           </Button>
         )}
+        <Button onClick={onClose}>关闭</Button>
       </DialogActions>
     </Dialog>
   );

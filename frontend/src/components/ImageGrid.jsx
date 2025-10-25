@@ -128,22 +128,6 @@ const ImageGrid = ({ images, loading, onDelete, onImageUpdate, isAuthenticated, 
                     <Edit fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="删除图片">
-                  <IconButton
-                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'error.main' } }}
-                    onClick={() => handleDeleteClick(image)}
-                  >
-                    <Delete fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title="操作记录">
-                  <IconButton
-                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white' } }}
-                    onClick={() => handleOpenActivities(image.id)}
-                  >
-                    <History fontSize="small" />
-                  </IconButton>
-                </Tooltip>
               </Box>
 
               <CardMedia
@@ -271,6 +255,19 @@ const ImageGrid = ({ images, loading, onDelete, onImageUpdate, isAuthenticated, 
             }}
           >
             编辑图片
+          </Button>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<Delete />}
+            onClick={() => {
+              setInfoOpen(false);
+              if (selectedImage) {
+                handleDeleteClick(selectedImage);
+              }
+            }}
+          >
+            删除图片
           </Button>
           <Button
             variant="outlined"

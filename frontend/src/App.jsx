@@ -139,6 +139,9 @@ function App() {
 
   // 监听滚动事件，实现自动懒加载
   useEffect(() => {
+    // 只有在用户登录后才启用滚动加载
+    if (!isAuthenticated) return;
+
     const handleScroll = () => {
       const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
       const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
@@ -152,7 +155,7 @@ function App() {
 
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [hasNextPage, loadingMore, currentPage, searchKeyword]);
+  }, [hasNextPage, loadingMore, currentPage, searchKeyword, isAuthenticated]);
 
   const handleSearch = async (event) => {
     // 按Enter键搜索
