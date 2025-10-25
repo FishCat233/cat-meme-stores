@@ -301,7 +301,7 @@ function App() {
           </Typography>
 
           {/* 中间：搜索框和标签选择 */}
-          <Box sx={{ flexGrow: 1, maxWidth: 800, mx: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box sx={{ flexGrow: 1, maxWidth: 800, mx: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
             {/* 关键词搜索框 */}
             <TextField
               fullWidth
@@ -311,26 +311,8 @@ function App() {
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
               onKeyUp={handleSearch}
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <Button
-                      variant="text"
-                      color="secondary"
-                      onClick={performSearch}
-                      disabled={searchLoading}
-                      sx={{
-                        color: 'white',
-                        minWidth: '60px',
-                        padding: '8px',
-                      }}
-                    >
-                      {searchLoading ? '搜索中...' : '搜索'}
-                    </Button>
-                  ),
-                }
-              }}
               sx={{
+                width: '60%',
                 '& .MuiOutlinedInput-root': {
                   bgcolor: 'rgba(255, 255, 255, 0.15)',
                   '& fieldset': {
@@ -351,7 +333,7 @@ function App() {
                 },
               }}
             />
-            
+
             {/* 标签选择器 */}
             <Autocomplete
               loading={tagsLoading}
@@ -392,12 +374,12 @@ function App() {
                   }}
                 />
               )}
-              renderTags={(value, getTagProps) =>
+              renderTags={(value, getItemProps) =>
                 value.map((option, index) => (
                   <Chip
                     key={index}
                     label={option.name}
-                    {...getTagProps({ index })}
+                    {...getItemProps({ index })}
                     sx={{
                       bgcolor: 'rgba(255, 255, 255, 0.2)',
                       color: 'white',
@@ -416,7 +398,25 @@ function App() {
                   option.name.toLowerCase().includes(inputValue)
                 );
               }}
+              sx={{
+                width: '30%',
+              }}
             />
+
+            {/* 搜索按钮 */}
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={performSearch}
+              disabled={searchLoading}
+              sx={{
+                width: '10%',
+                minWidth: '80px',
+                bgcolor: 'rgba(255, 255, 255, 0.2)'
+              }}
+            >
+              {searchLoading ? '搜索中...' : '搜索'}
+            </Button>
           </Box>
 
           {/* 右侧：操作按钮 */}
@@ -527,7 +527,7 @@ function App() {
               </Button>
             </Box>
           )}
-          
+
           {loadingMore && (
             <CircularProgress sx={{ mb: 2 }} />
           )}
