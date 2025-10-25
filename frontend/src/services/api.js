@@ -41,7 +41,7 @@ export const fetchImages = async (keyword = '', tag = '', page = 1, pageSize = 1
     if (tag) params.append('tag', tag);
     params.append('page', page.toString());
     params.append('pageSize', pageSize.toString());
-    
+
     const queryParams = params.toString() ? `?${params.toString()}` : '';
 
     const response = await fetch(`${API_BASE_URL}/images${queryParams}`, {
@@ -91,6 +91,39 @@ export const uploadImage = async (formData) => {
     return data.data;
   } catch (error) {
     console.error('上传图片失败:', error);
+    throw error;
+  }
+};
+
+// 更新图片信息
+export const updateImage = async (id, title, description, tags) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/images`, {
+      method: 'PUT',
+      credentials: 'include', // 包含cookies
+      headers: createHeaders(),
+      body: JSON.stringify({
+        id,
+        title,
+        description,
+        tags
+      })
+    });
+
+    if (!response.ok) {
+      // 处理认证错误
+      if (response.status === 401) {
+        clearAuth();
+        throw new Error('登录已过期，请重新登录');
+      }
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || '更新图片失败');
+    }
+
+    const data = await response.json();
+    return data.data;
+  } catch (error) {
+    console.error('更新图片失败:', error);
     throw error;
   }
 };
@@ -328,37 +361,6 @@ export const getUnusedInvitations = async () => {
     return data;
   } catch (error) {
     console.error('获取邀请码失败:', error);
-    throw error;
-  }
-};
-
-// 更新图片
-export const updateImage = async (imageId, imageData) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/images`, {
-      method: 'PUT',
-      credentials: 'include', // 包含cookies
-      headers: createHeaders(),
-      body: JSON.stringify({
-        id: imageId,
-        title: imageData.title,
-        description: imageData.description,
-        tags: imageData.tags || []
-      })
-    });
-    if (!response.ok) {
-      // 处理认证错误
-      if (response.status === 401) {
-        clearAuth();
-        throw new Error('登录已过期，请重新登录');
-      }
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || '更新图片失败');
-    }
-    const data = await response.json();
-    return data.data;
-  } catch (error) {
-    console.error('更新图片失败:', error);
     throw error;
   }
 };

@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import './App.css';
 import ImageGrid from './components/ImageGrid';
 import ImageUploadDialog from './components/ImageUploadDialog';
+import ImageUpdateDialog from './components/ImageUpdateDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
-import { fetchImages, deleteImage, logoutUser } from './services/api';
+import { fetchImages, deleteImage, updateImage, logoutUser } from './services/api';
 import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input, CircularProgress } from '@mui/material';
 
 function App() {
@@ -28,6 +29,9 @@ function App() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  // 更新图片相关状态
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   // 初始化时检查用户认证状态
   useEffect(() => {
@@ -226,6 +230,20 @@ function App() {
     }
   };
 
+  const handleUpdateImage = (image) => {
+    setSelectedImage(image);
+    setUpdateDialogOpen(true);
+  };
+
+  const handleImageUpdateSuccess = (updatedImage) => {
+    // 更新成功后，更新列表中的图片
+    setImages(prevImages => prevImages.map(img => 
+      img.id === updatedImage.id ? updatedImage : img
+    ));
+    showSnackbar('图片更新成功');
+    setUpdateDialogOpen(false);
+  };
+
   // 处理认证成功
   const handleAuthSuccess = (data) => {
     setUser(data.user);
@@ -383,6 +401,7 @@ function App() {
           images={images}
           loading={loading}
           onDelete={handleDeleteImage}
+          onImageUpdate={handleUpdateImage}
           isAuthenticated={isAuthenticated}
           user={user}
         />
@@ -424,6 +443,12 @@ function App() {
         open={authDialogOpen}
         onClose={() => setAuthDialogOpen(false)}
         onAuthSuccess={handleAuthSuccess}
+      />
+      <ImageUpdateDialog
+        open={updateDialogOpen}
+        onClose={() => setUpdateDialogOpen(false)}
+        image={selectedImage}
+        onUpdateSuccess={handleImageUpdateSuccess}
       />
       <AdminDashboard
         open={adminDialogOpen}

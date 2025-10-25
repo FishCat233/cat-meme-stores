@@ -17,11 +17,11 @@ import {
   Button,
   Divider
 } from '@mui/material';
-import { Delete, Info, History } from '@mui/icons-material';
+import { Delete, Info, History, Edit } from '@mui/icons-material';
 import ImageActivities from './ImageActivities';
 import { deleteImage } from '../services/api';
 
-const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
+const ImageGrid = ({ images, loading, onDelete, onImageUpdate, isAuthenticated, user }) => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
   const [imageToDelete, setImageToDelete] = React.useState(null);
   const [infoOpen, setInfoOpen] = React.useState(false);
@@ -35,10 +35,10 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
     setDeleteConfirmOpen(true);
   };
 
-  // 检查用户是否有权限删除图片
-  const canDeleteImage = (image) => {
-    if (!isAuthenticated) return false;
-    return image.owner_id === user?.id || image.user_id === user?.id;
+  const handleEditClick = (image) => {
+    if (onImageUpdate) {
+      onImageUpdate(image);
+    }
   };
 
   const handleDeleteConfirm = async () => {
@@ -120,16 +120,22 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
                     <Info fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                {canDeleteImage(image) && (
-                  <Tooltip title="删除图片">
-                    <IconButton
-                      sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'error.main' } }}
-                      onClick={() => handleDeleteClick(image)}
-                    >
-                      <Delete fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
+                <Tooltip title="编辑图片">
+                  <IconButton
+                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'primary.main' } }}
+                    onClick={() => handleEditClick(image)}
+                  >
+                    <Edit fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="删除图片">
+                  <IconButton
+                    sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white', color: 'error.main' } }}
+                    onClick={() => handleDeleteClick(image)}
+                  >
+                    <Delete fontSize="small" />
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title="操作记录">
                   <IconButton
                     sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)', '&:hover': { backgroundColor: 'white' } }}
@@ -256,6 +262,19 @@ const ImageGrid = ({ images, loading, onDelete, isAuthenticated, user }) => {
           <Button
             variant="outlined"
             color="primary"
+            startIcon={<Edit />}
+            onClick={() => {
+              setInfoOpen(false);
+              if (selectedImage) {
+                handleEditClick(selectedImage);
+              }
+            }}
+          >
+            编辑图片
+          </Button>
+          <Button
+            variant="outlined"
+            color="secondary"
             startIcon={<History />}
             onClick={() => {
               handleOpenActivities(selectedImage.id);

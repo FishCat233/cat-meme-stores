@@ -33,27 +33,27 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 	// 获取查询参数
 	keyword := r.URL.Query().Get("keyword")
 	tagName := r.URL.Query().Get("tag")
-	
+
 	// 获取分页参数，默认为第1页，每页10条
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	pageSize, _ := strconv.Atoi(r.URL.Query().Get("pageSize"))
-	
+
 	if page < 1 {
 		page = 1
 	}
 	if pageSize < 1 || pageSize > 50 {
 		pageSize = 10
 	}
-	
+
 	// 计算偏移量
 	offset := (page - 1) * pageSize
-	
+
 	var images []models.Image
 	var err error
 	var total int64
-	
+
 	db := ctrl.DB.Model(&models.Image{}).Preload("Tags")
-	
+
 	// 如果有搜索条件
 	if keyword != "" || tagName != "" {
 		// 先计算总数
@@ -63,13 +63,13 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]string{"error": "获取图片总数失败"})
 			return
 		}
-		
+
 		// 然后获取分页数据
 		images, err = models.SearchImagesPaged(db, keyword, tagName, pageSize, offset)
 	} else {
 		// 计算总数
 		db.Count(&total)
-		
+
 		// 获取分页数据
 		err = db.Order("created_at DESC").Limit(pageSize).Offset(offset).Find(&images).Error
 	}
@@ -79,14 +79,14 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"error": "获取图片列表失败"})
 		return
 	}
-	
+
 	// 计算总页数
 	totalPages := (int(total) + pageSize - 1) / pageSize
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status":     "success",
-		"data":       images,
+		"status": "success",
+		"data":   images,
 		"pagination": map[string]interface{}{
 			"current_page": page,
 			"page_size":    pageSize,
@@ -198,7 +198,7 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var userID uint
-	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil {
+	if _, err = fmt.Sscanf(userIDStr, "%d", &userID); err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "用户ID格式错误"})
 		return
@@ -261,12 +261,18 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	// 从请求中获取用户ID（在JWT认证中间件中已设置）
-	userIDInterface := r.Context().Value("userID")
-	userID, ok := userIDInterface.(uint)
-	if !ok {
+	// 从请求头中获取用户ID（在JWT认证中间件中已设置）
+	// 从请求头中获取用户ID（在JWT认证中间件中已设置）
+	userIDStr := r.Header.Get("X-User-ID")
+	if userIDStr == "" {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
+		return
+	}
+	var userID uint
+	if _, err = fmt.Sscanf(userIDStr, "%d", &userID); err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "用户ID格式错误"})
 		return
 	}
 
@@ -360,11 +366,16 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 	image.Description = req.Description
 
 	// 从请求中获取用户ID（在JWT认证中间件中已设置）
-	userIDInterface := r.Context().Value("userID")
-	userID, ok := userIDInterface.(uint)
-	if !ok {
+	userIDStr := r.Header.Get("X-User-ID")
+	if userIDStr == "" {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "未授权"})
+		return
+	}
+	var userID uint
+	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "用户ID格式错误"})
 		return
 	}
 
