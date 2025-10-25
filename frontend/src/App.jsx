@@ -119,26 +119,7 @@ function App() {
       if (!isLoadingMore) {
         showSnackbar('加载图片失败', 'error');
         // 使用模拟数据作为后备
-        setImages([
-          {
-            id: 1,
-            filename: 'cat-meme-1.jpg',
-            filepath: '/uploads/sample1.jpg',
-            title: '可爱猫咪',
-            description: '这是一只非常可爱的猫咪',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          },
-          {
-            id: 2,
-            filename: 'cat-meme-2.jpg',
-            filepath: '/uploads/sample2.jpg',
-            title: '搞笑猫咪',
-            description: '这只猫咪看起来很搞笑',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          }
-        ]);
+        setImages([]);
       }
     } finally {
       if (isLoadingMore) {
@@ -237,7 +218,7 @@ function App() {
 
   const handleImageUpdateSuccess = (updatedImage) => {
     // 更新成功后，更新列表中的图片
-    setImages(prevImages => prevImages.map(img => 
+    setImages(prevImages => prevImages.map(img =>
       img.id === updatedImage.id ? updatedImage : img
     ));
     showSnackbar('图片更新成功');
@@ -280,8 +261,12 @@ function App() {
       <AppBar position="fixed" sx={{ width: '100%' }}>
         <Toolbar sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {/* 左侧：标题 */}
-          {/* [TODO] 点击返回主页 */}
-          <Typography variant="h6" component="div">
+          <Typography
+            variant="h6"
+            component="div"
+            onClick={() => window.location.href = '/'}
+            sx={{ cursor: 'pointer' }}
+          >
             CatMemeRepo
           </Typography>
 
