@@ -25,27 +25,46 @@ import {
   Pagination
 } from '@mui/material';
 import { createInvitationCodes, getUnusedInvitations, getUsers, updateUser, deleteUser } from '../services/api';
+import { User, InvitationCode, UserUpdateData } from '../types';
 
-const AdminDashboard = ({ open, onClose, user }) => {
+interface AdminDashboardProps {
+  open: boolean;
+  onClose: () => void;
+  user: User | null;
+}
+
+interface PaginationInfo {
+  current: number;
+  pageSize: number;
+  total: number;
+  totalPages?: number;
+}
+
+interface UserResponse {
+  users: User[];
+  pagination: PaginationInfo;
+}
+
+const AdminDashboard: React.FC<AdminDashboardProps> = ({ open, onClose, user }) => {
   // 通用状态
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
-  const [snackbarSeverity, setSnackbarSeverity] = useState('success');
+  const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error' | 'warning' | 'info'>('success');
   const [activeTab, setActiveTab] = useState(0);
 
   // 邀请码相关状态
   const [invitationCount, setInvitationCount] = useState(1);
-  const [generatedCodes, setGeneratedCodes] = useState([]);
-  const [unusedInvitations, setUnusedInvitations] = useState([]);
+  const [generatedCodes, setGeneratedCodes] = useState<InvitationCode[]>([]);
+  const [unusedInvitations, setUnusedInvitations] = useState<InvitationCode[]>([]);
 
   // 用户管理相关状态
-  const [users, setUsers] = useState([]);
-  const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
-  const [editingUser, setEditingUser] = useState(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [pagination, setPagination] = useState<PaginationInfo>({ current: 1, pageSize: 10, total: 0 });
+  const [editingUser, setEditingUser] = useState<number | null>(null);
   const [updatingUser, setUpdatingUser] = useState(false);
-  const [userUpdateData, setUserUpdateData] = useState({});
+  const [userUpdateData, setUserUpdateData] = useState<UserUpdateData>({ display_name: '', is_admin: false, locked: false });
 
   // 加载未使用的邀请码
   const loadUnusedInvitations = async () => {
@@ -57,6 +76,9 @@ const AdminDashboard = ({ open, onClose, user }) => {
       setUnusedInvitations(invitations || []);
     } catch (err) {
       console.error('获取未使用邀请码失败:', err);
+      setSnackbarMessage(err instanceof Error ? err.message : '获取未使用邀请码失败');
+      setSnackbarSeverity('error');
+      setSnackbarOpen(true);
     } finally {
       setLoading(false);
     }
@@ -74,15 +96,16 @@ const AdminDashboard = ({ open, onClose, user }) => {
 
     try {
       const response = await createInvitationCodes(invitationCount);
-      setGeneratedCodes(response.data || []);
-      setSnackbarMessage(`成功生成 ${response.data?.length || 0} 个邀请码`);
+      const codes = response.data || [];
+      setGeneratedCodes(codes);
+      setSnackbarMessage(`成功生成 ${codes.length} 个邀请码`);
       setSnackbarSeverity('success');
       setSnackbarOpen(true);
       // 重新加载未使用的邀请码
       loadUnusedInvitations();
     } catch (err) {
-      setError(err.message);
-      setSnackbarMessage(err.message);
+      setError(err instanceof Error ? err.message : '生成邀请码失败');
+      setSnackbarMessage(err instanceof Error ? err.message : '生成邀请码失败');
       setSnackbarSeverity('error');
       setSnackbarOpen(true);
     } finally {
@@ -106,7 +129,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
   }, [pagination.current, pagination.pageSize]);
 
   // 复制邀请码
-  const copyToClipboard = (text) => {
+  const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
       .then(() => {
         setSnackbarMessage('邀请码已复制到剪贴板');
@@ -126,7 +149,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
 
     setLoading(true);
     try {
-      const response = await getUsers(page, pageSize);
+      const response: UserResponse = await getUsers(page, pageSize);
       setUsers(response.users || []);
       setPagination({
         current: response.pagination?.current || 1,
@@ -136,7 +159,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
       });
     } catch (err) {
       console.error('获取用户列表失败:', err);
-      setSnackbarMessage(err.message || '获取用户列表失败');
+      setSnackbarMessage(err instanceof Error ? err.message : '获取用户列表失败');
       setSnackbarSeverity('error');
       setSnackbarOpen(true);
     } finally {
@@ -145,23 +168,23 @@ const AdminDashboard = ({ open, onClose, user }) => {
   };
 
   // 开始编辑用户
-  const startEditingUser = (user) => {
-    setEditingUser(user.id);
+  const startEditingUser = (userItem: User) => {
+    setEditingUser(userItem.id);
     setUserUpdateData({
-      display_name: user.display_name || user.username,
-      is_admin: user.is_admin || false,
-      locked: user.locked || false
+      display_name: userItem.display_name || userItem.username,
+      is_admin: userItem.is_admin || false,
+      locked: userItem.locked || false
     });
   };
 
   // 取消编辑
   const cancelEditing = () => {
     setEditingUser(null);
-    setUserUpdateData({});
+    setUserUpdateData({ display_name: '', is_admin: false, locked: false });
   };
 
   // 保存用户更新
-  const saveUserUpdate = async (userId) => {
+  const saveUserUpdate = async (userId: number) => {
     setUpdatingUser(true);
     try {
       await updateUser(userId, userUpdateData);
@@ -169,12 +192,12 @@ const AdminDashboard = ({ open, onClose, user }) => {
       setSnackbarSeverity('success');
       setSnackbarOpen(true);
       setEditingUser(null);
-      setUserUpdateData({});
+      setUserUpdateData({ display_name: '', is_admin: false, locked: false });
       // 重新加载用户列表
       loadUsers(pagination.current, pagination.pageSize);
     } catch (err) {
       console.error('更新用户失败:', err);
-      setSnackbarMessage(err.message || '更新用户失败');
+      setSnackbarMessage(err instanceof Error ? err.message : '更新用户失败');
       setSnackbarSeverity('error');
       setSnackbarOpen(true);
     } finally {
@@ -183,7 +206,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
   };
 
   // 删除用户
-  const handleDeleteUser = async (userId, username) => {
+  const handleDeleteUser = async (userId: number, username: string) => {
     if (!window.confirm(`确定要删除用户 ${username} 吗？此操作无法撤销。`)) {
       return;
     }
@@ -198,7 +221,7 @@ const AdminDashboard = ({ open, onClose, user }) => {
       loadUsers(pagination.current, pagination.pageSize);
     } catch (err) {
       console.error('删除用户失败:', err);
-      setSnackbarMessage(err.message || '删除用户失败');
+      setSnackbarMessage(err instanceof Error ? err.message : '删除用户失败');
       setSnackbarSeverity('error');
       setSnackbarOpen(true);
     } finally {
@@ -207,12 +230,12 @@ const AdminDashboard = ({ open, onClose, user }) => {
   };
 
   // 处理分页变化
-  const handlePageChange = (event, value) => {
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, value: number) => {
     setPagination(prev => ({ ...prev, current: value }));
   };
 
   // 处理标签页变化
-  const handleTabChange = (event, newValue) => {
+  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setActiveTab(newValue);
   };
 
@@ -338,8 +361,8 @@ const AdminDashboard = ({ open, onClose, user }) => {
                   </TableHead>
                   <TableBody>
                     {unusedInvitations.length > 0 ? (
-                      unusedInvitations.map((invitation, index) => (
-                        <TableRow key={invitation.id || index}>
+                      unusedInvitations.map((invitation) => (
+                        <TableRow key={invitation.id}>
                           <TableCell>{invitation.code}</TableCell>
                           <TableCell>{new Date(invitation.created_at).toLocaleString()}</TableCell>
                           <TableCell>

@@ -13,39 +13,58 @@ import {
   Tab
 } from '@mui/material';
 import { registerUser, loginUser } from '../services/api';
+import { User, RegisterRequest } from '../types';
 
-const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
+interface AuthDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onAuthSuccess: (user: User) => void;
+}
+
+interface LoginForm {
+  username: string;
+  password: string;
+}
+
+interface RegisterForm {
+  username: string;
+  display_name: string;
+  password: string;
+  invitation_code: string;
+}
+
+const AuthDialog: React.FC<AuthDialogProps> = ({ open, onClose, onAuthSuccess }) => {
   const [tabValue, setTabValue] = useState(0); // 0: 登录, 1: 注册
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   // 登录表单状态
-  const [loginForm, setLoginForm] = useState({
+  const [loginForm, setLoginForm] = useState<LoginForm>({
     username: '',
     password: ''
   });
 
   // 注册表单状态
-  const [registerForm, setRegisterForm] = useState({
+  const [registerForm, setRegisterForm] = useState<RegisterForm>({
     username: '',
     display_name: '',
     password: '',
     invitation_code: ''
   });
 
-  const handleTabChange = (event, newValue) => {
+  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
     setError('');
   };
 
-  const handleLoginChange = (e) => {
+  const handleLoginChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLoginForm({
       ...loginForm,
       [e.target.name]: e.target.value
     });
   };
 
-  const handleRegisterChange = (e) => {
+  const handleRegisterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setRegisterForm({
       ...registerForm,
       [e.target.name]: e.target.value
@@ -66,7 +85,7 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
       onAuthSuccess(result);
       handleClose();
     } catch (err) {
-      setError(err.message || '登录失败，请重试');
+      setError(err instanceof Error ? err.message : '登录失败，请重试');
       console.error('登录失败:', err);
     } finally {
       setLoading(false);
@@ -84,15 +103,11 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
 
     try {
       // 只发送非空的邀请码
-      const userData = {
+      const userData: RegisterRequest = {
         username: registerForm.username,
-        display_name: registerForm.display_name,
-        password: registerForm.password
+        password: registerForm.password,
+        invitationCode: registerForm.invitation_code.trim() || undefined
       };
-
-      if (registerForm.invitation_code.trim()) {
-        userData.invitation_code = registerForm.invitation_code;
-      }
 
       const result = await registerUser(userData);
       // 注册成功后自动登录
@@ -103,7 +118,7 @@ const AuthDialog = ({ open, onClose, onAuthSuccess }) => {
       onAuthSuccess(loginResult);
       handleClose();
     } catch (err) {
-      setError(err.message || '注册失败，请重试');
+      setError(err instanceof Error ? err.message : '注册失败，请重试');
       console.error('注册失败:', err);
     } finally {
       setLoading(false);

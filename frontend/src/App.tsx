@@ -5,36 +5,37 @@ import ImageUploadDialog from './components/ImageUploadDialog';
 import ImageUpdateDialog from './components/ImageUpdateDialog';
 import AuthDialog from './components/AuthDialog';
 import AdminDashboard from './components/AdminDashboard';
-import { fetchImages, deleteImage, updateImage, logoutUser, fetchTags } from './services/api';
-import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, Input, CircularProgress, Chip, Autocomplete } from '@mui/material';
+import { fetchImages, deleteImage, logoutUser, fetchTags } from './services/api';
+import { Box, Button, Container, Typography, AppBar, Toolbar, Avatar, Tooltip, Snackbar, Alert, TextField, CircularProgress, Chip, Autocomplete } from '@mui/material';
+import { Image, Tag, User } from './types';
 
 function App() {
-  const [images, setImages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const [error, setError] = useState('');
-  const [user, setUser] = useState(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
-  const [snackbarMessage, setSnackbarMessage] = useState('');
-  const [snackbarSeverity, setSnackbarSeverity] = useState('success');
-  const [adminDialogOpen, setAdminDialogOpen] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [tags, setTags] = useState([]);
-  const [selectedTag, setSelectedTag] = useState(null);
-  const [tagsLoading, setTagsLoading] = useState(false);
+  const [images, setImages] = useState<Image[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState<boolean>(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [user, setUser] = useState<User | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [snackbarOpen, setSnackbarOpen] = useState<boolean>(false);
+  const [snackbarMessage, setSnackbarMessage] = useState<string>('');
+  const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error' | 'info' | 'warning'>('success');
+  const [adminDialogOpen, setAdminDialogOpen] = useState<boolean>(false);
+  const [searchKeyword, setSearchKeyword] = useState<string>('');
+  const [searchLoading, setSearchLoading] = useState<boolean>(false);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [selectedTag, setSelectedTag] = useState<Tag | null>(null);
+  const [tagsLoading, setTagsLoading] = useState<boolean>(false);
   // 分页相关状态
-  const [currentPage, setCurrentPage] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [hasNextPage, setHasNextPage] = useState<boolean>(false);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [totalItems, setTotalItems] = useState<number>(0);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   // 更新图片相关状态
-  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [updateDialogOpen, setUpdateDialogOpen] = useState<boolean>(false);
+  const [selectedImage, setSelectedImage] = useState<Image | null>(null);
 
   // 初始化时检查用户认证状态
   useEffect(() => {
@@ -57,7 +58,7 @@ function App() {
     setTagsLoading(true);
     try {
       const tagsData = await fetchTags();
-      setTags(tagsData);
+      setTags(tagsData.data || []);
     } catch (error) {
       console.error('加载标签失败:', error);
       // 出错时不影响应用运行，使用空数组
@@ -104,7 +105,7 @@ function App() {
     }
   };
 
-  const loadImages = async (keyword = '', tag = '', page = 1, append = false) => {
+  const loadImages = async (keyword: string = '', tag: string = '', page: number = 1, append: boolean = false) => {
     if (authLoading) return;
 
     const isLoadingMore = append;
@@ -119,10 +120,10 @@ function App() {
 
       // 更新分页信息
       if (data.pagination) {
-        setCurrentPage(data.pagination.current_page);
-        setHasNextPage(data.pagination.has_next);
-        setTotalPages(data.pagination.total_pages);
-        setTotalItems(data.pagination.total_items);
+        setCurrentPage(data.pagination.currentPage || page);
+        setHasNextPage(data.pagination.hasNextPage || false);
+        setTotalPages(data.pagination.totalPages || 1);
+        setTotalItems(data.pagination.totalItems || 0);
       }
 
       // 如果是加载更多，则追加到现有图片中
@@ -176,7 +177,7 @@ function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [hasNextPage, loadingMore, currentPage, searchKeyword, isAuthenticated]);
 
-  const handleSearch = async (event) => {
+  const handleSearch = async (event: React.KeyboardEvent<HTMLInputElement>) => {
     // 按Enter键搜索
     if (event.key === 'Enter') {
       await performSearch();
@@ -202,7 +203,7 @@ function App() {
   };
 
   // 显示通知
-  const showSnackbar = (message, severity = 'success') => {
+  const showSnackbar = (message: string, severity: 'success' | 'error' | 'info' | 'warning' = 'success') => {
     setSnackbarMessage(message);
     setSnackbarSeverity(severity);
     setSnackbarOpen(true);
@@ -214,14 +215,14 @@ function App() {
   };
 
   // 处理上传成功
-  const handleUploadSuccess = (newImage) => {
+  const handleUploadSuccess = (newImage: Image) => {
     setImages(prevImages => [newImage, ...prevImages]);
     showSnackbar('图片上传成功');
     setUploadDialogOpen(false);
   };
 
   // 处理删除图片
-  const handleDeleteImage = async (imageId) => {
+  const handleDeleteImage = async (imageId: number) => {
     try {
       if (!isAuthenticated) {
         setAuthDialogOpen(true);
@@ -232,7 +233,7 @@ function App() {
       setImages(images.filter(img => img.id !== imageId));
       showSnackbar('图片删除成功');
     } catch (err) {
-      if (err.message === '未认证') {
+      if (err instanceof Error && err.message === '未认证') {
         setAuthDialogOpen(true);
       } else {
         showSnackbar('删除图片失败', 'error');
@@ -241,12 +242,12 @@ function App() {
     }
   };
 
-  const handleUpdateImage = (image) => {
+  const handleUpdateImage = (image: Image) => {
     setSelectedImage(image);
     setUpdateDialogOpen(true);
   };
 
-  const handleImageUpdateSuccess = (updatedImage) => {
+  const handleImageUpdateSuccess = (updatedImage: Image) => {
     // 更新成功后，更新列表中的图片
     setImages(prevImages => prevImages.map(img =>
       img.id === updatedImage.id ? updatedImage : img
@@ -256,7 +257,7 @@ function App() {
   };
 
   // 处理认证成功
-  const handleAuthSuccess = (data) => {
+  const handleAuthSuccess = (data: { user: User }) => {
     setUser(data.user);
     setIsAuthenticated(true);
     // 使用cookie鉴权后，用户信息不再存储在localStorage
@@ -294,7 +295,7 @@ function App() {
           <Typography
             variant="h6"
             component="div"
-            onClick={() => window.location.href = '/'}
+            onClick={() => window.location.href = '/'} 
             sx={{ cursor: 'pointer' }}
           >
             CatMemeRepo
@@ -422,14 +423,14 @@ function App() {
           {/* 右侧：操作按钮 */}
           {isAuthenticated ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {user?.is_admin && (
+              {user?.isAdmin && (
                 <Button color="inherit" onClick={handleAdminDashboard}>
                   管理控制台
                 </Button>
               )}
-              <Tooltip title={user?.display_name || user?.username}>
+              <Tooltip title={user?.username || '用户'}>
                 <Avatar sx={{ bgcolor: '#1976d2' }}>
-                  {(user?.display_name || user?.username || '?').charAt(0)}
+                  {(user?.username || '?').charAt(0)}
                 </Avatar>
               </Tooltip>
               <Button

@@ -11,17 +11,26 @@ import {
   CircularProgress
 } from '@mui/material';
 import { uploadImage } from '../services/api';
+import { Image } from '../types';
 
-const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, onRequireAuth }) => {
-  const [file, setFile] = useState(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+interface ImageUploadDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onUploadSuccess: (image: Image) => void;
+  isAuthenticated: boolean;
+  onRequireAuth: () => void;
+}
 
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
+const ImageUploadDialog: React.FC<ImageUploadDialogProps> = ({ open, onClose, onUploadSuccess, isAuthenticated, onRequireAuth }) => {
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [tags, setTags] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0] || null;
     if (selectedFile) {
       // 检查文件类型
       const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
@@ -66,7 +75,7 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
       onUploadSuccess(result);
       handleClose();
     } catch (err) {
-      setError(err.message || '上传失败，请重试');
+      setError(err instanceof Error ? err.message : '上传失败，请重试');
       console.error('Upload error:', err);
     } finally {
       setLoading(false);
@@ -116,7 +125,7 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
             fullWidth
             variant="outlined"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
             sx={{ mt: 2 }}
           />
           <TextField
@@ -127,7 +136,7 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
             multiline
             rows={3}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDescription(e.target.value)}
             disabled={loading}
             sx={{ mt: 2 }}
           />
@@ -137,7 +146,7 @@ const ImageUploadDialog = ({ open, onClose, onUploadSuccess, isAuthenticated, on
             fullWidth
             variant="outlined"
             value={tags}
-            onChange={(e) => setTags(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTags(e.target.value)}
             disabled={loading}
             helperText="例如: 可爱, 搞笑, 黑猫"
             sx={{ mt: 2 }}

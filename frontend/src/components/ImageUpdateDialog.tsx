@@ -11,8 +11,16 @@ import {
   Alert,
 } from '@mui/material';
 import { updateImage } from '../services/api';
+import { Image, Tag } from '../types';
 
-const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
+interface ImageUpdateDialogProps {
+  open: boolean;
+  onClose: () => void;
+  image: Image | null;
+  onUpdateSuccess: (image: Image) => void;
+}
+
+const ImageUpdateDialog: React.FC<ImageUpdateDialogProps> = ({ open, onClose, image, onUpdateSuccess }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tagInput, setTagInput] = useState('');
@@ -27,7 +35,7 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
       setDescription(image.description || '');
       // 将标签数组转换为逗号分隔的字符串
       const tagsStr = image.tags && image.tags.length > 0
-        ? image.tags.map(tag => tag.name || tag).join(', ')
+        ? image.tags.map(tag => tag.name || tag).join(', ') as string
         : '';
       setTagInput(tagsStr);
       setError('');
@@ -50,12 +58,17 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
     }
   }, [open, image]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
     
     if (!isAuthenticated) {
       setError('请先登录');
+      return;
+    }
+
+    if (!image) {
+      setError('没有可更新的图片');
       return;
     }
 
@@ -83,7 +96,7 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
       onUpdateSuccess(updatedImage);
       onClose();
     } catch (err) {
-      setError(err.message || '更新图片失败');
+      setError(err instanceof Error ? err.message : '更新图片失败');
     } finally {
       setLoading(false);
     }
@@ -141,7 +154,7 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
             fullWidth
             label="标题"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
             placeholder="请输入图片标题"
             variant="outlined"
           />
@@ -151,7 +164,7 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
             fullWidth
             label="描述"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDescription(e.target.value)}
             placeholder="请输入图片描述（可选）"
             variant="outlined"
             multiline
@@ -163,7 +176,7 @@ const ImageUpdateDialog = ({ open, onClose, image, onUpdateSuccess }) => {
             fullWidth
             label="标签"
             value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTagInput(e.target.value)}
             placeholder="请输入标签，使用逗号分隔（可选）"
             variant="outlined"
             helperText="例如：可爱, 搞笑, 萌宠"

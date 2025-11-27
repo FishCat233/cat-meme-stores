@@ -17,9 +17,16 @@ import {
   Box
 } from '@mui/material';
 import { fetchImageActivities } from '../services/api';
+import { ImageActivity, User } from '../types';
 
-const ImageActivities = ({ open, onClose, imageId }) => {
-  const [activities, setActivities] = useState([]);
+interface ImageActivitiesProps {
+  open: boolean;
+  onClose: () => void;
+  imageId: number;
+}
+
+const ImageActivities: React.FC<ImageActivitiesProps> = ({ open, onClose, imageId }) => {
+  const [activities, setActivities] = useState<ImageActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,14 +46,14 @@ const ImageActivities = ({ open, onClose, imageId }) => {
       const data = await fetchImageActivities(imageId);
       setActivities(data);
     } catch (err) {
-      setError(err.message || '获取活动记录失败');
+      setError(err instanceof Error ? err.message : '获取活动记录失败');
       console.error('获取活动记录失败:', err);
     } finally {
       setLoading(false);
     }
   };
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
     const date = new Date(dateString);
     return date.toLocaleString('zh-CN', {
@@ -59,8 +66,8 @@ const ImageActivities = ({ open, onClose, imageId }) => {
     });
   };
 
-  const getActionTypeText = (type) => {
-    const typeMap = {
+  const getActionTypeText = (type: string): string => {
+    const typeMap: Record<string, string> = {
       'upload': '上传',
       'update': '更新',
       'delete': '删除',
@@ -121,7 +128,7 @@ const ImageActivities = ({ open, onClose, imageId }) => {
                           {getActionTypeText(activity.type)}
                         </span>
                       </TableCell>
-                      <TableCell>{activity.user.display_name || '未知用户'}</TableCell>
+                      <TableCell>{activity.user?.display_name || '未知用户'}</TableCell>
                       <TableCell>{activity.ip_address || '未知IP'}</TableCell>
                       <TableCell>
                         <Typography variant="body2" color="text.secondary">
