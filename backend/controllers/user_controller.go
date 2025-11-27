@@ -28,6 +28,11 @@ func NewUserController() *UserController {
 }
 
 // RegisterRequest 注册请求结构
+// @Description 用户注册请求的数据结构
+// @Param username body string true "用户名" example("user123")
+// @Param display_name body string true "显示名称" example("用户123")
+// @Param password body string true "密码" example("password123")
+// @Param invitation_code body string false "邀请码" example("ABC123")
 type RegisterRequest struct {
 	Username       string  `json:"username"`
 	DisplayName    string  `json:"display_name"`
@@ -36,6 +41,9 @@ type RegisterRequest struct {
 }
 
 // LoginRequest 登录请求结构
+// @Description 用户登录请求的数据结构
+// @Param username body string true "用户名" example("user123")
+// @Param password body string true "密码" example("password123")
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -54,6 +62,17 @@ type CreateInvitationRequest struct {
 }
 
 // Register 用户注册
+// @Summary 用户注册
+// @Description 创建新用户账户
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param request body RegisterRequest true "注册请求"
+// @Success 200 {object} TokenResponse "注册成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 409 {object} map[string]string "用户名已存在"
+// @Failure 500 {object} map[string]string "服务器内部错误"
+// @Router /auth/register [post]
 func (uc *UserController) Register(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -123,6 +142,17 @@ func (uc *UserController) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 // Login 用户登录
+// @Summary 用户登录
+// @Description 用户登录并获取认证令牌
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param request body LoginRequest true "登录请求"
+// @Success 200 {object} TokenResponse "登录成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 401 {object} map[string]string "用户名或密码错误"
+// @Failure 500 {object} map[string]string "服务器内部错误"
+// @Router /auth/login [post]
 func (uc *UserController) Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -296,6 +326,15 @@ func (uc *UserController) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // CheckAuthStatus 检查认证状态
+// @Summary 检查用户认证状态
+// @Description 验证当前用户的认证令牌是否有效
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{} "认证有效"
+// @Failure 401 {object} map[string]string "未认证或认证已过期"
+// @Router /auth/status [get]
 func (uc *UserController) CheckAuthStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

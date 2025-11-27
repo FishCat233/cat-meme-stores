@@ -1,3 +1,18 @@
+// Package main 主程序包
+// @title Cat Memes Stores API
+// @version 1.0
+// @description 猫咪图片存储与分享系统的后端API
+// @termsOfService http://example.com/terms/
+// @contact.name API Support
+// @contact.email support@example.com
+// @license.name MIT
+// @license.url https://opensource.org/licenses/MIT
+// @host localhost:8080
+// @BasePath /api
+// @schemes http
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 package main
 
 import (
@@ -9,8 +24,10 @@ import (
 
 	"github.com/FishCat233/cat-memes-stores/config"
 	"github.com/FishCat233/cat-memes-stores/controllers"
+	_ "github.com/FishCat233/cat-memes-stores/docs"
 	"github.com/FishCat233/cat-memes-stores/middleware"
 	"github.com/FishCat233/cat-memes-stores/models"
+	httpSwagger "github.com/swaggo/http-swagger"
 	"gorm.io/gorm"
 )
 
@@ -73,6 +90,19 @@ func setupRoutes(imageController *controllers.ImageController, userController *c
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+
+	// Swagger路由配置
+	mux.Handle("/swagger/", httpSwagger.Handler(
+		httpSwagger.URL("/swagger/doc.json"),
+		httpSwagger.DeepLinking(true),
+		httpSwagger.DocExpansion("none"),
+	))
+	// 兼容/api路径前缀
+	mux.Handle("/api/swagger/", httpSwagger.Handler(
+		httpSwagger.URL("/api/swagger/doc.json"),
+		httpSwagger.DeepLinking(true),
+		httpSwagger.DocExpansion("none"),
+	))
 
 	// 用户认证相关路由（不需要JWT验证）
 	mux.HandleFunc("/api/auth/register", userController.Register)

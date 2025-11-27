@@ -29,6 +29,18 @@ func NewImageController(db *gorm.DB) *ImageController {
 }
 
 // GetImages 获取图片列表（支持分页和搜索）
+// @Summary 获取图片列表
+// @Description 获取图片列表，支持关键字搜索、标签过滤和分页
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Param keyword query string false "搜索关键字"
+// @Param tag query string false "标签名称"
+// @Param page query int false "页码，默认1"
+// @Param pageSize query int false "每页数量，默认10，最大50"
+// @Success 200 {object} map[string]interface{} "图片列表"
+// @Failure 500 {object} map[string]string "获取图片列表失败"
+// @Router /images [get]
 func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 	// 获取查询参数
 	keyword := r.URL.Query().Get("keyword")
@@ -488,6 +500,14 @@ func (ctrl *ImageController) ServeImageContent(w http.ResponseWriter, r *http.Re
 }
 
 // GetTags 获取所有标签
+// @Summary 获取所有标签
+// @Description 获取系统中所有的图片标签
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Success 200 {array} models.Tag "标签列表"
+// @Failure 500 {object} map[string]string "获取标签列表失败"
+// @Router /tags [get]
 func (ctrl *ImageController) GetTags(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
 		w.WriteHeader(http.StatusMethodNotAllowed)
