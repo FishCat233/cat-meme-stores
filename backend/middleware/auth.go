@@ -11,9 +11,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// 从环境变量获取JWT密钥，如果不存在则使用默认值
+// 从配置获取JWT密钥
 func getJWTSecret() []byte {
-	secret := config.GetEnv("JWT_SECRET", "your-secret-key")
+	secret := config.GetJWTSecret()
 	return []byte(secret)
 }
 
@@ -62,7 +62,7 @@ func AdminRequiredMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 // GenerateToken 生成JWT令牌
 func GenerateToken(userID uint, username string, isAdmin bool) (string, error) {
-	expirationTime := time.Now().Add(24 * time.Hour) // 24小时过期
+	expirationTime := time.Now().Add(config.GetJWTExpiration() * time.Hour) // 从配置获取过期时间
 	claims := &models.Claims{
 		UserID:   userID,
 		Username: username,

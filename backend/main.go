@@ -19,7 +19,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/FishCat233/cat-memes-stores/config"
@@ -32,11 +31,13 @@ import (
 )
 
 func main() {
-	// 加载环境变量
-	config.LoadEnvironment()
+	// 加载配置文件
+	if err := config.LoadConfig(); err != nil {
+		log.Fatalf("加载配置失败: %v\n", err)
+	}
 
 	// 初始化数据库
-	if err := config.InitDB("images.db"); err != nil {
+	if err := config.InitDB(); err != nil {
 		log.Fatalf("初始化数据库失败: %v\n", err)
 	}
 
@@ -51,7 +52,7 @@ func main() {
 	initAdminUser(db)
 
 	// 创建图片上传目录
-	uploadDir := filepath.Join("static", "uploads")
+	uploadDir := config.GetUploadDir()
 	if _, err := os.Stat(uploadDir); os.IsNotExist(err) {
 		err = os.MkdirAll(uploadDir, 0755)
 		if err != nil {
@@ -67,15 +68,16 @@ func main() {
 	handler := setupRoutes(imageController, userController)
 
 	// 配置服务器
+	serverConfig := config.GetServerConfig()
 	server := &http.Server{
-		Addr:         ":8080",
+		Addr:         serverConfig.Port,
 		Handler:      handler,
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		ReadTimeout:  serverConfig.ReadTimeout * time.Second,
+		WriteTimeout: serverConfig.WriteTimeout * time.Second,
+		IdleTimeout:  serverConfig.IdleTimeout * time.Second,
 	}
 
-	log.Println("服务器启动在 http://localhost:8080")
+	log.Printf("服务器启动在 http://localhost%s\n", serverConfig.Port)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("启动服务器失败: %v\n", err)
 	}

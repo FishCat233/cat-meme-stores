@@ -1,0 +1,21 @@
+# 应用程序配置文件
+
+# 服务器配置
+[server]
+port = ":8080"
+read_timeout = 30  # 单位：秒
+write_timeout = 30 # 单位：秒
+idle_timeout = 60  # 单位：秒
+
+# 数据库配置
+[database]
+path = "images.db"
+
+# JWT配置
+[jwt]
+secret = "your-secret-key-here" # 生产环境中应使用强密钥
+expiration = 24                 # 单位：小时
+
+# 静态文件配置
+[static]
+upload_dir = "static/uploads"
