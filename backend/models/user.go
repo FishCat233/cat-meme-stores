@@ -10,35 +10,41 @@ import (
 )
 
 // User 用户模型
+// 代表系统中的用户实体，包含基本信息、认证信息和安全设置
+
 type User struct {
-	ID           uint           `gorm:"primaryKey" json:"id"`
-	Username     string         `gorm:"uniqueIndex;size:50;not null" json:"username"`
-	DisplayName  string         `gorm:"size:100;not null" json:"display_name"`
-	PasswordHash string         `gorm:"size:255;not null" json:"-"`
-	IsAdmin      bool           `gorm:"default:false" json:"is_admin"`
-	LastLogin    *time.Time     `json:"last_login"`
-	FailedAttempts int          `gorm:"default:0" json:"failed_attempts"`
-	LockoutUntil  *time.Time    `json:"lockout_until"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
-	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+	ID            uint           `gorm:"primaryKey" json:"id"`               // 用户唯一标识
+	Username      string         `gorm:"uniqueIndex;size:50;not null" json:"username"` // 用户名
+	DisplayName   string         `gorm:"size:100;not null" json:"display_name"`  // 显示名称
+	PasswordHash  string         `gorm:"size:255;not null" json:"-"`          // 密码哈希值
+	IsAdmin       bool           `gorm:"default:false" json:"is_admin"`        // 是否为管理员
+	LastLogin     *time.Time     `json:"last_login"`                           // 最后登录时间
+	FailedAttempts int          `gorm:"default:0" json:"failed_attempts"`      // 失败登录尝试次数
+	LockoutUntil  *time.Time    `json:"lockout_until"`                          // 账户锁定时间
+	CreatedAt     time.Time      `json:"created_at"`                            // 创建时间
+	UpdatedAt     time.Time      `json:"updated_at"`                            // 更新时间
+	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`                      // 软删除标记
 }
 
 // InvitationCode 邀请码模型
+// 用于新用户注册时的邀请验证机制
+
 type InvitationCode struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Code      string    `gorm:"uniqueIndex;size:50;not null" json:"code"`
-	IsUsed    bool      `gorm:"default:false" json:"is_used"`
-	CreatedAt time.Time `json:"created_at"`
-	UsedBy    *uint     `json:"used_by"`
+	ID        uint      `gorm:"primaryKey" json:"id"`                // 邀请码唯一标识
+	Code      string    `gorm:"uniqueIndex;size:50;not null" json:"code"`  // 邀请码字符串
+	IsUsed    bool      `gorm:"default:false" json:"is_used"`        // 是否已使用
+	CreatedAt time.Time `json:"created_at"`                           // 创建时间
+	UsedBy    *uint     `json:"used_by"`                              // 使用用户ID
 }
 
 // Claims JWT声明结构
+// 用于JWT令牌中的用户身份信息存储
+
 type Claims struct {
-	UserID    uint   `json:"user_id"`
-	Username  string `json:"username"`
-	IsAdmin   bool   `json:"is_admin"`
-	jwt.RegisteredClaims
+	UserID    uint   `json:"user_id"`    // 用户ID
+	Username  string `json:"username"`   // 用户名
+	IsAdmin   bool   `json:"is_admin"`   // 是否为管理员
+	jwt.RegisteredClaims                  // JWT标准声明
 }
 
 // SetPassword 设置用户密码（加密）

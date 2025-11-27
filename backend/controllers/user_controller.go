@@ -143,7 +143,7 @@ func (uc *UserController) Register(w http.ResponseWriter, r *http.Request) {
 
 // Login 用户登录
 // @Summary 用户登录
-// @Description 用户登录并获取认证令牌
+// @Description 用户登录获取JWT令牌
 // @Tags 用户管理
 // @Accept json
 // @Produce json
@@ -151,6 +151,7 @@ func (uc *UserController) Register(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} TokenResponse "登录成功"
 // @Failure 400 {object} map[string]string "请求参数错误"
 // @Failure 401 {object} map[string]string "用户名或密码错误"
+// @Failure 423 {object} map[string]string "用户账号被锁定"
 // @Failure 500 {object} map[string]string "服务器内部错误"
 // @Router /auth/login [post]
 func (uc *UserController) Login(w http.ResponseWriter, r *http.Request) {
@@ -236,7 +237,17 @@ func (uc *UserController) Login(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// CreateAdmin 创建管理员用户（仅通过后端调用，用于初始化）
+// CreateAdmin 创建管理员用户
+// @Summary 创建管理员用户
+// @Description 创建具有管理员权限的新用户
+// @Tags 用户管理
+// @Param username query string true "用户名"
+// @Param displayName query string true "显示名称"
+// @Param password query string true "密码"
+// @Success 200 {object} models.User "管理员用户创建成功"
+// @Failure 500 {object} map[string]string "创建管理员失败"
+// @Security BearerAuth
+// @Router /auth/admin [post]
 func (uc *UserController) CreateAdmin(username, displayName, password string) (*models.User, error) {
 	// 检查是否已存在管理员
 	var count int64
@@ -249,7 +260,20 @@ func (uc *UserController) CreateAdmin(username, displayName, password string) (*
 	return models.CreateUser(uc.db, username, displayName, password, true, nil)
 }
 
-// CreateInvitationCodes 创建邀请码（管理员功能）
+// CreateInvitationCodes 创建邀请码
+// @Summary 创建邀请码
+// @Description 生成新的用户注册邀请码
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param request body CreateInvitationRequest true "创建邀请码请求"
+// @Success 200 {array} models.InvitationCode "邀请码创建成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 403 {object} map[string]string "需要管理员权限"
+// @Failure 500 {object} map[string]string "创建邀请码失败"
+// @Security BearerAuth
+// @Router /auth/invitations [post]
 func (uc *UserController) CreateInvitationCodes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -285,7 +309,18 @@ func (uc *UserController) CreateInvitationCodes(w http.ResponseWriter, r *http.R
 	json.NewEncoder(w).Encode(codes)
 }
 
-// GetUnusedInvitations 获取未使用的邀请码（管理员功能）
+// GetUnusedInvitations 获取未使用的邀请码
+// @Summary 获取未使用的邀请码
+// @Description 获取系统中所有未使用的用户注册邀请码
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Success 200 {array} models.InvitationCode "未使用的邀请码列表"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 403 {object} map[string]string "需要管理员权限"
+// @Failure 500 {object} map[string]string "获取邀请码失败"
+// @Security BearerAuth
+// @Router /auth/invitations [get]
 func (uc *UserController) GetUnusedInvitations(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -303,6 +338,16 @@ func (uc *UserController) GetUnusedInvitations(w http.ResponseWriter, r *http.Re
 }
 
 // Logout 用户登出
+// @Summary 用户登出
+// @Description 用户登出系统
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]string "登出成功"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 500 {object} map[string]string "登出失败"
+// @Security BearerAuth
+// @Router /auth/logout [post]
 func (uc *UserController) Logout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -325,15 +370,16 @@ func (uc *UserController) Logout(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"message": "登出成功"})
 }
 
-// CheckAuthStatus 检查认证状态
+// CheckAuthStatus 检查用户认证状态
 // @Summary 检查用户认证状态
-// @Description 验证当前用户的认证令牌是否有效
+// @Description 检查当前用户的认证状态和权限信息
 // @Tags 用户管理
 // @Accept json
 // @Produce json
+// @Success 200 {object} models.User "用户认证状态信息"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 500 {object} map[string]string "检查认证状态失败"
 // @Security BearerAuth
-// @Success 200 {object} map[string]interface{} "认证有效"
-// @Failure 401 {object} map[string]string "未认证或认证已过期"
 // @Router /auth/status [get]
 func (uc *UserController) CheckAuthStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -380,7 +426,21 @@ type UserUpdateRequest struct {
 	IsLocked    *bool   `json:"is_locked,omitempty"`
 }
 
-// GetUsers 获取用户列表（管理员功能）
+// GetUsers 获取用户列表
+// @Summary 获取用户列表
+// @Description 获取系统中所有用户的列表，支持分页和搜索
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param keyword query string false "搜索关键字"
+// @Param page query int false "页码，默认1"
+// @Param pageSize query int false "每页数量，默认10"
+// @Success 200 {object} map[string]interface{} "用户列表及分页信息"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 403 {object} map[string]string "需要管理员权限"
+// @Failure 500 {object} map[string]string "获取用户列表失败"
+// @Security BearerAuth
+// @Router /auth/users [get]
 func (uc *UserController) GetUsers(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -441,7 +501,22 @@ func (uc *UserController) GetUsers(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// UpdateUser 更新用户信息（管理员功能）
+// UpdateUser 更新用户信息
+// @Summary 更新用户信息
+// @Description 更新指定用户的信息
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param id path uint true "用户ID"
+// @Param request body UserUpdateRequest true "更新用户请求"
+// @Success 200 {object} models.User "用户信息更新成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 403 {object} map[string]string "需要管理员权限"
+// @Failure 404 {object} map[string]string "用户不存在"
+// @Failure 500 {object} map[string]string "更新用户信息失败"
+// @Security BearerAuth
+// @Router /auth/users/{id} [put]
 func (uc *UserController) UpdateUser(w http.ResponseWriter, r *http.Request, userID uint) {
 	if r.Method != http.MethodPut {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -518,7 +593,20 @@ func (uc *UserController) UpdateUser(w http.ResponseWriter, r *http.Request, use
 	json.NewEncoder(w).Encode(user)
 }
 
-// DeleteUser 删除用户（管理员功能）
+// DeleteUser 删除用户
+// @Summary 删除用户
+// @Description 删除指定用户账号
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param id path uint true "用户ID"
+// @Success 200 {object} map[string]string "用户删除成功"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 403 {object} map[string]string "需要管理员权限"
+// @Failure 404 {object} map[string]string "用户不存在"
+// @Failure 500 {object} map[string]string "删除用户失败"
+// @Security BearerAuth
+// @Router /auth/users/{id} [delete]
 func (uc *UserController) DeleteUser(w http.ResponseWriter, r *http.Request, userID uint) {
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -561,6 +649,11 @@ func (uc *UserController) DeleteUser(w http.ResponseWriter, r *http.Request, use
 }
 
 // HandleUserRoutes 处理用户相关路由
+// @Summary 处理用户相关路由
+// @Description 根据请求路径和方法分发到对应的用户处理函数
+// @Tags 用户管理
+// @Security BearerAuth
+// @Router /auth/{path} [post]
 func (uc *UserController) HandleUserRoutes(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/auth/register":

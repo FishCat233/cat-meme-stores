@@ -109,7 +109,19 @@ func (ctrl *ImageController) GetImages(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetImageByID 根据ID获取单个图片并记录查看活动
+// GetImageByID 通过ID获取图片
+// @Summary 通过ID获取图片
+// @Description 根据图片ID获取单个图片的详细信息
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Param id path uint true "图片ID"
+// @Success 200 {object} models.Image "图片信息"
+// @Failure 400 {object} map[string]string "无效的图片ID"
+// @Failure 404 {object} map[string]string "图片不存在"
+// @Failure 500 {object} map[string]string "获取图片失败"
+// @Security BearerAuth
+// @Router /images/{id} [get]
 func (ctrl *ImageController) GetImageByID(w http.ResponseWriter, r *http.Request, id uint) {
 	// 从请求中获取用户ID（在JWT认证中间件中已设置）
 	userIDInterface := r.Context().Value("userID")
@@ -144,6 +156,21 @@ func (ctrl *ImageController) GetImageByID(w http.ResponseWriter, r *http.Request
 }
 
 // UploadImage 上传图片
+// @Summary 上传图片
+// @Description 上传新图片并添加相关标签
+// @Tags 图片管理
+// @Accept multipart/form-data
+// @Produce json
+// @Param title formData string true "图片标题"
+// @Param description formData string false "图片描述"
+// @Param tags formData string false "图片标签（逗号分隔）"
+// @Param file formData file true "图片文件"
+// @Success 200 {object} models.Image "图片上传成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 500 {object} map[string]string "图片上传失败"
+// @Security BearerAuth
+// @Router /images [post]
 func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request) {
 	// 限制上传文件大小为10MB
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
@@ -259,6 +286,19 @@ func (ctrl *ImageController) UploadImage(w http.ResponseWriter, r *http.Request)
 }
 
 // DeleteImage 删除图片
+// @Summary 删除图片
+// @Description 根据图片ID删除图片及其相关数据
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Param id path uint true "图片ID"
+// @Success 200 {object} map[string]string "图片删除成功"
+// @Failure 400 {object} map[string]string "无效的图片ID"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 404 {object} map[string]string "图片不存在"
+// @Failure 500 {object} map[string]string "图片删除失败"
+// @Security BearerAuth
+// @Router /images/{id} [delete]
 func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request, id uint) {
 	// 先查询图片信息以获取文件路径
 	var image models.Image
@@ -320,7 +360,14 @@ func (ctrl *ImageController) DeleteImage(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-// HandleImages 处理图片相关请求
+// HandleImages 处理图片相关路由
+// @Summary 处理图片相关路由
+// @Description 根据请求方法分发到对应的图片处理函数
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Router /images [post]
 func (ctrl *ImageController) HandleImages(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -338,6 +385,19 @@ func (ctrl *ImageController) HandleImages(w http.ResponseWriter, r *http.Request
 }
 
 // UpdateImage 更新图片信息和标签
+// @Summary 更新图片信息和标签
+// @Description 更新图片的标题、描述和标签信息
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Param request body map[string]interface{} true "更新图片请求"
+// @Success 200 {object} models.Image "图片更新成功"
+// @Failure 400 {object} map[string]string "请求参数错误"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 404 {object} map[string]string "图片不存在"
+// @Failure 500 {object} map[string]string "更新图片失败"
+// @Security BearerAuth
+// @Router /images [put]
 func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request) {
 	// 解析请求体
 	var req struct {
@@ -412,6 +472,13 @@ func (ctrl *ImageController) UpdateImage(w http.ResponseWriter, r *http.Request)
 }
 
 // HandleImageByID 处理单个图片请求和图片活动记录请求
+// @Summary 处理单个图片请求和图片活动记录请求
+// @Description 根据请求路径和方法分发到对应的单个图片处理函数
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Router /images/{id} [get]
 func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Request) {
 	// 判断是否为图片内容请求
 	if strings.HasSuffix(r.URL.Path, "/content") && r.Method == "GET" {
@@ -457,6 +524,18 @@ func (ctrl *ImageController) HandleImageByID(w http.ResponseWriter, r *http.Requ
 }
 
 // ServeImageContent 通过ID提供图片内容
+// @Summary 通过ID提供图片内容
+// @Description 根据图片ID提供图片文件内容
+// @Tags 图片管理
+// @Accept json
+// @Produce image/jpeg,image/png,image/gif
+// @Param id path uint true "图片ID"
+// @Success 200 {file} file "图片文件内容"
+// @Failure 400 {object} map[string]string "无效的图片ID"
+// @Failure 404 {object} map[string]string "图片不存在"
+// @Failure 500 {object} map[string]string "提供图片内容失败"
+// @Security BearerAuth
+// @Router /images/{id}/content [get]
 func (ctrl *ImageController) ServeImageContent(w http.ResponseWriter, r *http.Request, id uint) {
 	// 查询图片信息以获取文件路径
 	var image models.Image
@@ -530,6 +609,20 @@ func (ctrl *ImageController) GetTags(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetImageActivities 获取图片的操作记录
+// @Summary 获取图片的操作记录
+// @Description 获取指定图片的所有操作活动记录
+// @Tags 图片管理
+// @Accept json
+// @Produce json
+// @Param id path uint true "图片ID"
+// @Param limit query int false "每页数量，默认10"
+// @Param offset query int false "偏移量，默认0"
+// @Success 200 {array} models.Activity "图片活动记录列表"
+// @Failure 400 {object} map[string]string "无效的图片ID"
+// @Failure 401 {object} map[string]string "未授权访问"
+// @Failure 500 {object} map[string]string "获取活动记录失败"
+// @Security BearerAuth
+// @Router /images/{id}/activities [get]
 func (ctrl *ImageController) GetImageActivities(w http.ResponseWriter, r *http.Request) {
 	// 从URL中提取图片ID
 	idStr := strings.TrimPrefix(r.URL.Path, "/api/images/")

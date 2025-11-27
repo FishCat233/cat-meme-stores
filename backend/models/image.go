@@ -7,15 +7,17 @@ import (
 )
 
 // Image 图片模型
+// 代表系统中的图片实体，包含图片元数据和关联信息
+
 type Image struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	Filename    string    `gorm:"not null" json:"filename"`
-	Filepath    string    `gorm:"not null" json:"filepath"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Tags        []Tag     `gorm:"many2many:image_tags;" json:"tags,omitempty"`
+	ID          uint      `gorm:"primaryKey" json:"id"`                // 图片唯一标识
+	Filename    string    `gorm:"not null" json:"filename"`            // 图片文件名
+	Filepath    string    `gorm:"not null" json:"filepath"`            // 图片文件路径
+	Title       string    `json:"title"`                               // 图片标题
+	Description string    `json:"description"`                         // 图片描述
+	CreatedAt   time.Time `json:"created_at"`                          // 创建时间
+	UpdatedAt   time.Time `json:"updated_at"`                          // 更新时间
+	Tags        []Tag     `gorm:"many2many:image_tags;" json:"tags,omitempty"` // 图片标签关联
 }
 
 // MigrateImages 迁移图片相关表结构
