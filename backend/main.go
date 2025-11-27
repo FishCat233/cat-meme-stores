@@ -97,12 +97,6 @@ func setupRoutes(imageController *controllers.ImageController, userController *c
 		httpSwagger.DeepLinking(true),
 		httpSwagger.DocExpansion("none"),
 	))
-	// 兼容/api路径前缀
-	mux.Handle("/api/swagger/", httpSwagger.Handler(
-		httpSwagger.URL("/api/swagger/doc.json"),
-		httpSwagger.DeepLinking(true),
-		httpSwagger.DocExpansion("none"),
-	))
 
 	// 用户认证相关路由（不需要JWT验证）
 	mux.HandleFunc("/api/auth/register", userController.Register)
