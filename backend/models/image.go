@@ -46,13 +46,13 @@ func GetImageWithActivity(db *gorm.DB, id uint, userID uint, ipAddress string) (
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 异步记录查看活动（不影响主流程）
 	go func() {
 		details := "查看图片: " + image.Title
 		CreateActivity(db, id, userID, ActivityView, details, ipAddress)
 	}()
-	
+
 	return image, nil
 }
 
@@ -63,13 +63,13 @@ func CreateImage(db *gorm.DB, image *Image, userID uint, ipAddress string) error
 		if err := tx.Create(image).Error; err != nil {
 			return err
 		}
-		
+
 		// 记录操作
 		details := "创建图片: " + image.Title
 		if err := CreateActivity(tx, image.ID, userID, ActivityCreate, details, ipAddress); err != nil {
 			return err
 		}
-		
+
 		return nil
 	})
 }
@@ -82,23 +82,23 @@ func DeleteImage(db *gorm.DB, id uint, userID uint, ipAddress string) error {
 		if err != nil {
 			return err
 		}
-		
+
 		// 先删除关联关系
 		if err := tx.Model(&Image{}).Where("id = ?", id).Association("Tags").Clear(); err != nil {
 			return err
 		}
-		
+
 		// 删除图片
 		if err := tx.Delete(&Image{}, id).Error; err != nil {
 			return err
 		}
-		
+
 		// 记录操作
 		details := "删除图片: " + image.Title
 		if err := CreateActivity(tx, id, userID, ActivityDelete, details, ipAddress); err != nil {
 			return err
 		}
-		
+
 		return nil
 	})
 }
@@ -119,16 +119,6 @@ func SearchImagesCount(db *gorm.DB, keyword string, tagName string, total *int64
 	return query.Count(total).Error
 }
 
-// SearchImagesPaged 获取分页的搜索结果
-func SearchImagesPaged(db *gorm.DB, keyword string, tagName string, pageSize int, offset int) ([]Image, error) {
-	var images []Image
-	query := buildSearchQuery(db, keyword, tagName)
-
-	// 预加载标签信息并分页
-	err := query.Preload("Tags").Order("created_at DESC").Limit(pageSize).Offset(offset).Find(&images).Error
-	return images, err
-}
-
 // buildSearchQuery 构建搜索查询
 func buildSearchQuery(db *gorm.DB, keyword string, tagName string) *gorm.DB {
 	query := db.Model(&Image{})
@@ -140,10 +130,26 @@ func buildSearchQuery(db *gorm.DB, keyword string, tagName string) *gorm.DB {
 
 	// 添加标签搜索
 	if tagName != "" {
-		query = query.Joins("JOIN image_tags ON image_tags.image_id = images.id").Joins("JOIN tags ON tags.id = image_tags.tag_id").Where("tags.name = ?", tagName).Group("images.id")
+		query = query.Joins("JOIN image_tags ON image_tags.image_id = images.id").Joins("JOIN tags ON tags.id = image_tags.tag_id").Where("tags.name = ?", tagName)
+		// 注意：GROUP BY在Count()时不需要，会在SearchImagesPaged中处理
 	}
 
 	return query
+}
+
+// SearchImagesPaged 获取分页的搜索结果
+func SearchImagesPaged(db *gorm.DB, keyword string, tagName string, pageSize int, offset int) ([]Image, error) {
+	var images []Image
+	query := buildSearchQuery(db, keyword, tagName)
+
+	// 如果有标签搜索，需要添加GROUP BY以避免重复结果
+	if tagName != "" {
+		query = query.Group("images.id")
+	}
+
+	// 预加载标签信息并分页
+	err := query.Preload("Tags").Order("created_at DESC").Limit(pageSize).Offset(offset).Find(&images).Error
+	return images, err
 }
 
 // AddTagsToImage 为图片添加标签
@@ -201,13 +207,13 @@ func UpdateImageWithTags(db *gorm.DB, image *Image, tagNames []string, userID ui
 		if err := tx.Preload("Tags").First(image, image.ID).Error; err != nil {
 			return err
 		}
-		
+
 		// 记录操作
 		details := "更新图片: " + image.Title + tagDetails
 		if err := CreateActivity(tx, image.ID, userID, ActivityUpdate, details, ipAddress); err != nil {
 			return err
 		}
-		
+
 		return nil
 	})
 }
